@@ -31,6 +31,7 @@ Most useful to us:
 - A server that was broken into can lie about itself. OORTIA reports what the server says.
 - An agent that edits its own settings with a file tool, not a command, can switch the guard off.
 - Someone with full access to your computer can rebuild the whole record so that it looks unchanged.
+- The guard does not read commands over 60,000 characters, or ones that grow without end. It asks a person instead.
 - The guard does not see what a compiled program or an unknown tool does inside.
 - OORTIA has no HTTPS of its own. If other computers use a shared OORTIA, put HTTPS or a private network in front of it.
 - Everybody with a key to a shared OORTIA sees everything that is connected to it.

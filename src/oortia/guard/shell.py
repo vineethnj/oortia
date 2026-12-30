@@ -54,27 +54,32 @@ class _Parse:
     inner: list[str] = field(default_factory=list)  # text of $(...) and `...`
 
 
+#: A longer line is not read. A person is asked instead, because reading it could take so long that the agent goes on without an answer.
+LONGEST = 60_000
+#: Letters that mean nothing special to a shell. Reading them in one piece keeps long lines fast.
+_PLAIN = re.compile(r"[^\s'\"`$\\<>@#;|&(){}]+")
 _HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][\w.]*)\2")
 
 
-def _take_heredocs(text: str) -> tuple[str, dict[int, str]]:
-    """Pull here-document bodies out, leaving a marker so they can be matched to their command."""
-    bodies: dict[int, str] = {}
+def _take_heredocs(text: str, bodies: dict[int, str]) -> str:
+    """Move here-document bodies to `bodies`, leaving a marker so they can be matched to their command."""
     lines, out, i = text.split("\n"), [], 0
     while i < len(lines):
         line = lines[i]
-        found = [] if "<<<" in line else list(_HEREDOC.finditer(line))
         i += 1
-        for match in found:
+
+        def take(match: re.Match[str]) -> str:
+            nonlocal i
             body = []
             while i < len(lines) and lines[i].strip("\t " if match.group(1) else "\r") != match.group(3):
                 body.append(lines[i])
                 i += 1
             i += 1
             bodies[len(bodies)] = "\n".join(body)
-            line = line.replace(match.group(0), f" \x00HEREDOC{len(bodies) - 1}\x00 ", 1)
-        out.append(line)
-    return "\n".join(out), bodies
+            return f" \x00HEREDOC{len(bodies) - 1}\x00 "
+
+        out.append(line if "<<<" in line else _HEREDOC.sub(take, line))
+    return "\n".join(out)
 
 
 def _matching(text: str, start: int, open: str, close: str) -> int:
@@ -197,6 +202,10 @@ def _scan(text: str, windows: bool) -> _Parse:
             else:
                 end_command()
                 i += 1
+        elif plain := _PLAIN.match(text, i):
+            word.text += plain.group()
+            word.seen = True
+            i = plain.end()
         elif ch in "()" or (ch in "{}" and not word.seen):
             end_command()
             i += 1
@@ -215,20 +224,43 @@ _ASSIGN = re.compile(r"^(?:\$env:|\$)?([A-Za-z_]\w*)=(.*)$", re.S)
 _VARIABLE = re.compile(r"\$(?:env:)?(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
 
 
-def commands(text: str, windows: bool = False, depth: int = 0) -> list[Command]:
+class _Room:
+    """How much text one review may still read. Variables and nested commands can make a short line grow without end."""
+
+    def __init__(self, left: int) -> None:
+        self.left = left
+        self.bodies: dict[int, str] = {}  # here-documents. A command inside another one can use those of the whole line
+
+    def take(self, size: int) -> bool:
+        self.left -= size
+        return self.left >= 0
+
+
+def commands(text: str, windows: bool = False, depth: int = 0, room: _Room | None = None) -> list[Command]:
     """Every simple command in the text, including those inside other commands."""
+    unread = [Command(["?"], unclear=True)]
     if depth > 6:
-        return [Command(["?"], unclear=True)]
+        return unread
+    room = room or _Room(8 * min(len(text), LONGEST) + 10_000)
+    if depth and not room.take(len(text)):
+        return unread
     text = re.sub(r"\$\((?:which|command\s+-v)\s+([\w.-]+)\)|`(?:which|command\s+-v)\s+([\w.-]+)`", lambda m: m.group(1) or m.group(2), text)
-    text, bodies = _take_heredocs(text)
+    bodies = room.bodies
+    text = _take_heredocs(text, bodies)
+    if len(text) > LONGEST:
+        return unread
     parsed = _scan(text, windows)
     known: dict[str, str] = {}
     aliases: dict[str, str] = {}
     written: dict[str, str] = {}  # files this same line writes and may run later
     found: list[Command] = []
 
+    def one(found: re.Match[str]) -> str:
+        value = known.get(found.group(1) or found.group(2))
+        return found.group(0) if value is None or not room.take(len(value)) else value
+
     def fill(value: str) -> str:
-        return _VARIABLE.sub(lambda m: known.get(m.group(1) or m.group(2), m.group(0)), value)
+        return _VARIABLE.sub(one, value) if "$" in value else value
 
     for command in parsed.commands:
         body = ""
@@ -236,7 +268,7 @@ def commands(text: str, windows: bool = False, depth: int = 0) -> list[Command]:
         for word in command.argv:
             marker = re.fullmatch(r"\x00HEREDOC(\d+)\x00", word)
             if marker:
-                body = bodies[int(marker.group(1))]
+                body = bodies.get(int(marker.group(1)), "")
             else:
                 argv.append(word)
         # NAME=value words before the program, and PowerShell's $name = value
@@ -254,7 +286,7 @@ def commands(text: str, windows: bool = False, depth: int = 0) -> list[Command]:
             aliases.update(a.split("=", 1) for a in argv[1:] if "=" in a)
         elif argv[0].lower() in ("set-alias", "new-alias", "sal", "nal") and len(names := [a for a in argv[1:] if not a.startswith("-")]) > 1:
             aliases[names[0]] = names[1]
-        elif argv[0] in aliases:
+        elif argv[0] in aliases and room.take(len(aliases[argv[0]])):
             argv = [*aliases[argv[0]].split(), *argv[1:]]
         # A variable can hold a whole command, so split what it held. A quoted path keeps its spaces.
         first = fill(argv[0])
@@ -264,20 +296,20 @@ def commands(text: str, windows: bool = False, depth: int = 0) -> list[Command]:
         step = Command(argv, command.piped_from, [fill(w) for w in command.piped_words])
         for word in command.piped_words:
             if marker := re.fullmatch(r"\x00HEREDOC(\d+)\x00", word):
-                step.piped_text = bodies[int(marker.group(1))]
+                step.piped_text = bodies.get(int(marker.group(1)), "")
         if step.piped_from in ("echo", "printf", "write-output"):
             step.piped_text = " ".join(w for w in step.piped_words if not re.fullmatch(r"-[neE]+", w)).replace("\\n", "\n")
         if argv[0].removeprefix("./") in written:  # ./x.sh
             argv, step.argv = ["bash"], ["bash"]
             body = body or written.get(command.argv[0], "") or written.get(command.argv[0].removeprefix("./"), "")
         body = body or next((written[a] for a in argv[1:] if a in written and command.program not in ("cat", "tee", "chmod")), "")
-        found += _unwrap(step, body, windows, depth)
+        found += _unwrap(step, body, windows, depth, room)
     for inner in parsed.inner:
-        found += commands(fill(inner), windows, depth + 1)
-    return found
+        found += commands(fill(inner), windows, depth + 1, room)
+    return found if room.left >= 0 else found + unread
 
 
-def _unwrap(command: Command, body: str, windows: bool, depth: int) -> list[Command]:
+def _unwrap(command: Command, body: str, windows: bool, depth: int, room: _Room) -> list[Command]:
     """Look inside sudo, env, bash -c, eval and friends."""
     argv = command.argv
     while argv:
@@ -303,35 +335,35 @@ def _unwrap(command: Command, body: str, windows: bool, depth: int) -> list[Comm
     command.typed = body or command.piped_text
 
     if name in ("eval", "invoke-expression", "iex"):
-        return commands(" ".join(rest), windows, depth + 1) if rest else [Command(argv, command.piped_from, unclear=True)]
+        return commands(" ".join(rest), windows, depth + 1, room) if rest else [Command(argv, command.piped_from, unclear=True)]
     if name in SHELLS or name in POWERSHELLS or name == "cmd":
         is_windows = name in POWERSHELLS
         for i, option in enumerate(rest):
             low = option.lower()
-            if name in SHELLS and re.fullmatch(r"-[a-z]*c[a-z]*", option):
+            if name in SHELLS and "c" in option and re.fullmatch(r"-[a-z]+", option):
                 if rest[i + 1 : i + 2] == ["$(...)"]:  # sh -c "$(curl ...)" runs text that nobody has seen
                     return [Command(argv, command.piped_from, unclear=True)]
-                return commands(rest[i + 1], False, depth + 1) if i + 1 < len(rest) else [command]
+                return commands(rest[i + 1], False, depth + 1, room) if i + 1 < len(rest) else [command]
             if is_windows and low in ("-command", "-c", "/c", "-comman", "-comm", "-com"):
-                return commands(" ".join(rest[i + 1 :]), True, depth + 1)
+                return commands(" ".join(rest[i + 1 :]), True, depth + 1, room)
             if is_windows and re.fullmatch(r"-e(nc|ncodedcommand|c)?", low):
                 return [Command(argv, command.piped_from, unclear=True)]
             if name == "cmd" and low in ("/c", "/k"):
-                return commands(" ".join(rest[i + 1 :]), True, depth + 1)
+                return commands(" ".join(rest[i + 1 :]), True, depth + 1, room)
         if body:
-            return commands(body, is_windows, depth + 1)
+            return commands(body, is_windows, depth + 1, room)
         script = next((a for a in rest if not a.startswith("-")), "")
         if script == "<(...)":
             return [Command(argv, command.piped_from, unclear=True)]
         if command.piped_from and not script:  # the shell runs whatever comes through the pipe
             if command.piped_text:
-                return commands(command.piped_text, is_windows, depth + 1)
+                return commands(command.piped_text, is_windows, depth + 1, room)
             if command.piped_from == "cat" and len(command.piped_words) == 1:
                 return [Command([argv[0], command.piped_words[0]])]
             return [Command(argv, command.piped_from, unclear=True)]
     if name in RUNNERS or re.fullmatch(r"python[\d.]+", name):
         if "-m" in rest[:3] and rest[rest.index("-m") + 1 :]:  # python -m awscli is the same as aws
-            return _unwrap(Command(rest[rest.index("-m") + 1 :]), body, windows, depth)
+            return _unwrap(Command(rest[rest.index("-m") + 1 :]), body, windows, depth, room)
         for i, option in enumerate(rest):
             if option in ("-c", "-e", "--eval", "-r", "-p", "--print") and i + 1 < len(rest):
                 command.code = rest[i + 1]

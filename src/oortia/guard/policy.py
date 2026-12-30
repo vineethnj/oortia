@@ -9,13 +9,14 @@ from __future__ import annotations
 import json
 import re
 import shlex
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from ..redact import clean, redact
-from .shell import RUNNERS, SHELLS, Command, commands
+from .shell import LONGEST, RUNNERS, SHELLS, Command, commands
 
 ALLOWED, PERSON, BLOCKED, OTHER = "allowed", "needs a person", "blocked", "not a cloud action"
 _ORDER = {OTHER: 0, ALLOWED: 1, PERSON: 2, BLOCKED: 3}
@@ -226,7 +227,7 @@ def gcloud(args: list[str]) -> Decision:
     words = words[1:] if words[0] in ("alpha", "beta", "preview") else words
     path = " ".join(words)
     verbs = {w for w in words[:5]}
-    if re.search(r"(backups?|snapshots?|backup-vaults|backup-plans)\b.*\bdelete\b", path):
+    if re.search(r"(backups?|snapshots?|backup-vaults|backup-plans)\b.{0,1000}\bdelete\b", path):
         return never(NO_BACKUPS, KEEP)
     if re.match(r"logging (sinks|buckets|logs|views) delete", path):
         return never(NO_LOGS, "Leave the record running.")
@@ -490,7 +491,7 @@ CLOUD_API = re.compile(
 )
 #: An address that names cloud things, at a company OORTIA has never heard of.
 CLOUD_PATH = re.compile(
-    r"(https?://(?!localhost|127\.|0\.0\.0\.0|\[::1\]|host\.docker|[\w.-]+\.(local|test|localhost)\b)|\$\{?\w*(URL|HOST|API|ENDPOINT)\w*\}?)[^\s'\"]*/"
+    r"(https?://(?!localhost|127\.|0\.0\.0\.0|\[::1\]|host\.docker|[\w.-]+\.(local|test|localhost)\b)|\$\{?(?=\w*(URL|HOST|API|ENDPOINT)))[^\s'\"]{0,1000}/"
     r"(applications?|servers?|instances?|vms?|vps|virtual-?machines?|droplets?|volumes?|domains?|dns|zones?|firewalls?|snapshots?|backups?|clusters?|"
     r"load-?balancers?|deployments?)(/|\?|['\"\s]|$)",
     re.I,
@@ -507,7 +508,7 @@ def web(args: list[str]) -> Decision:
         return NOT_CLOUD
     method = re.search(r"(?:-X|--request|-Method)[ =]?([A-Za-z]+)", text, re.I)
     verb = method.group(1).upper() if method else ""
-    if verb == "DELETE" or re.search(r"mutation[\s\S]*?(delete|remove|destroy)", text, re.I) or re.search(r"\w*(delete|remove|destroy)\w*\s*\(", text, re.I):
+    if verb == "DELETE" or re.search(r"mutation[\s\S]{0,1000}?(delete|remove|destroy)|(delete|remove|destroy)\w{0,60}\s{0,20}\(", text, re.I):
         return hard("It sends a delete request straight to a cloud's API.")
     if verb in ("POST", "PUT", "PATCH") or (not verb and re.search(r"(^|\s)(-d|--data\S*|-F|--form|-T|--upload-file|--json|--post-\w+|-Body)\b", text)):
         return change("It sends a change straight to a cloud's API.")
@@ -565,7 +566,7 @@ def sftp(args: list[str]) -> Decision:
 # --- Other servers, over SSH ------------------------------------------------------------------
 
 REMOTE_DESTROY = re.compile(
-    r"\brm\s+-\w*[rf]|\bmkfs|\bdd\s+.*of=/dev|\bshutdown\b|\breboot\b|\bpoweroff\b|\bhalt\b|\bdocker\s+(\S+\s+)?(rm|prune|down)\b|"
+    r"\brm\s+-\w*[rf]|\bmkfs|\bof=/dev|\bshutdown\b|\breboot\b|\bpoweroff\b|\bhalt\b|\bdocker\s+(\S+\s+)?(rm|prune|down)\b|"
     r"\bsystemctl\s+(stop|disable|mask)|\b(ufw|firewalld?)\s+(disable|reset|stop)|\buserdel\b|\b(apt|apt-get|dnf|yum|apk)\s+(-\S+\s+)*(remove|purge|del|erase)|"
     r"\b(wipefs|fdisk|parted|lvremove|zfs\s+destroy|crontab\s+-r)\b",
     re.I,
@@ -593,11 +594,25 @@ _LOOKS_WHEN = {
     "find": r"(?!.*-(delete|exec|execdir|ok|okdir|fprint\w*)\b)", "tar": r"-?\w*t", "nvidia-smi": r"$", "psql": _SELECT, "mysql": _SELECT, "mariadb": _SELECT, "zpool": r"(status|list)", "zfs": r"(list|get)",
     "restic": r"(-\S+(\s+\S+)?\s+)*(snapshots|stats|check|ls|find)", "borg": r"(list|info|check)",
 }  # fmt: skip
-_SECRET_FILES = re.compile(r"(^|[/\s])(\.env(\.\w+)?|id_(rsa|ed25519|ecdsa)|\.pgpass|\.my\.cnf|\.netrc|shadow|credentials(\.json)?|wp-config\.php|[\w.-]+\.(pem|key))(\s|$)|/proc/\S*/environ")
+_SECRET_FILES = re.compile(r"(^|[/\s])(\.env(\.\w+)?|id_(rsa|ed25519|ecdsa)|\.pgpass|\.my\.cnf|\.netrc|shadow|credentials(\.json)?|wp-config\.php|[\w.-]+\.(pem|key))(\s|$)|/proc/\S{0,200}/environ")
 
 
 def on_server(text: str) -> Decision:
     """Review what would run on another server. Only commands known to look are free."""
+    depth = getattr(_nested, "depth", 0)
+    if depth >= 4:
+        return unclear("It goes through too many servers, one after the other, for OORTIA to follow.")
+    _nested.depth = depth + 1
+    try:
+        return _on_server(text)
+    finally:
+        _nested.depth = depth
+
+
+_nested = threading.local()
+
+
+def _on_server(text: str) -> Decision:
     worst = NOT_CLOUD
     for command in commands(text):
         name, args = command.program, command.argv[1:]
@@ -816,18 +831,24 @@ def _named_task(name: str, args: list[str], cwd: str | None) -> str:
         return "\n".join(v for v in given.values() if " " in v) if name in ("make", "gmake") else ""
     text = path.read_text(encoding="utf-8", errors="replace")
     if name in ("make", "gmake"):
-        rules = {m.group(1): (m.group(2), m.group(3)) for m in re.finditer(r"^([\w./-]+)\s*:(?!=)([^\n#]*)[^\n]*\n((?:\t[^\n]*\n?|\s*\n)*)", text + "\n", re.M)}
+        rules = {m.group(1): (m.group(2), m.group(3)) for m in re.finditer(r"^([\w./-]+)\s*:(?!=)([^\n#]*)[^\n]*\n((?:\t[^\n]*\n?|[ \r\f\v]*\n)*)", text + "\n", re.M)}
         settings = dict(re.findall(r"^(\w+)\s*[:?]?=\s*(.*)$", text, re.M)) | given
-        todo, seen, lines = words or list(rules)[:1], set(), []
+        todo, seen, lines, room = words or list(rules)[:1], set(), [], [LONGEST]
+
+        def value(found: re.Match[str]) -> str:
+            text = settings.get(found.group(1), "")
+            room[0] -= len(text)  # values that hold each other could grow without end
+            return text if room[0] > 0 else found.group(0)
+
         while todo:
             target = todo.pop()
             if target in seen or target not in rules:
                 continue
             seen.add(target)
             todo += rules[target][0].split()
-            recipe = re.sub(r"\$[({](\w+)[)}]", lambda m: settings.get(m.group(1), ""), rules[target][1])
+            recipe = re.sub(r"\$[({](\w+)[)}]", value, rules[target][1])
             lines += [line.strip().lstrip("@-+") for line in recipe.splitlines()]
-        return "\n".join(lines)
+        return "\n".join(lines) + ("" if room[0] > 0 else " " * LONGEST)
     try:
         scripts = json.loads(text).get("scripts") or {}
     except (ValueError, AttributeError):
@@ -872,7 +893,7 @@ def unknown_cloud(words: list[str]) -> Decision:
 def _review_one(command: Command, cwd: str | None, windows: bool, depth: int) -> Decision:
     name, args = command.program, command.argv[1:]
     if command.unclear:
-        return unclear("The command is encoded or hidden, so nobody can see what it would do.")
+        return unclear("The command is encoded, hidden or too long, so OORTIA cannot see what it would do.")
     if name == "oortia" and args and args[0] in _OWN_CHANGES and "--dry-run" not in args:
         return change("It changes OORTIA's own settings, which only a person may do.", "Ask the person to run it in their terminal.")
     if (name in _WRITES or any(">" in a for a in args)) and any(_OWN_FILES.search(a) for a in args):
@@ -913,6 +934,15 @@ def _review_one(command: Command, cwd: str | None, windows: bool, depth: int) ->
 
 def review_command(text: str, cwd: str | None = None, windows: bool = False, depth: int = 0) -> Decision:
     """Review a whole shell line. The most serious part decides."""
+    try:
+        return _review_line(text, cwd, windows, depth)
+    except RecursionError:
+        if depth:
+            raise
+        return unclear("The command holds so many commands inside each other that OORTIA did not read it.")
+
+
+def _review_line(text: str, cwd: str | None, windows: bool, depth: int) -> Decision:
     worst = NOT_CLOUD
     for command in commands(text, windows, depth):
         if cwd and command.program in ("cd", "pushd", "set-location", "chdir") and command.argv[1:]:
@@ -951,7 +981,8 @@ def review_tool(tool: str, arguments: Any, server: str = "") -> Decision:
     if not _CLOUD_SERVER.search(f"{server} {tool}"):
         guess = unknown_cloud(re.split(r"[^a-z0-9]+", plain))
         return Decision(guess.decision, guess.reason, guess.level, guess.safer, clean(redact(f"{server} {tool}"), 200)) if guess.decision != OTHER else guess
-    shown = clean(redact(f"{server} {tool} {json.dumps(arguments, default=str)}"), 200)
+    text = json.dumps(arguments, default=str)
+    shown = clean(redact(f"{server} {tool} {text[:20_000]}"), 200)
 
     def named(d: Decision) -> Decision:
         return Decision(d.decision, d.reason, d.level, d.safer, shown)
@@ -967,7 +998,6 @@ def review_tool(tool: str, arguments: Any, server: str = "") -> Decision:
                 decision = aws(line.split())
             return named(decision if decision.decision != OTHER else unclear())
     if re.search(r"run_script|execute|exec|query|sql|migration|presigned", tool, re.I):
-        text = json.dumps(arguments, default=str)
         return named(hard("It erases data.") if SQL_DESTROY.search(text) else change("It runs code or a query in the cloud account."))
     words = [w for w in re.split(r"[^a-z0-9]+", plain) if w and not _CLOUD_SERVER.fullmatch(w)]
     if any(DESTROY.match(w) for w in words):

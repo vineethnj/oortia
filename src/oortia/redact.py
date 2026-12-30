@@ -30,14 +30,14 @@ KNOWN_SECRETS: dict[str, re.Pattern[str]] = {
     "PyPI token": re.compile(r"\bpypi-[A-Za-z0-9_\-]{40,}"),
     "npm token": re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"),
     "OORTIA team key": re.compile(r"\boortia_[A-Za-z0-9_\-]{40,}"),
-    "signed web token": re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
+    "signed web token": re.compile(r"\beyJ[A-Za-z0-9_\-]{8,2000}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
 }
 
-_URL_PASSWORD = re.compile(r"(\b[a-z][a-z0-9+.\-]*://[^\s:/@]*:)([^\s@/]+)(@)", re.I)
+_URL_PASSWORD = re.compile(r"(\b[a-z][a-z0-9+.\-]{0,30}://[^\s:/@]*:)([^\s@/]+)(@)", re.I)
 _BEARER = re.compile(r"\b(bearer|basic)\s+([A-Za-z0-9._~+/\-]{12,}=*)", re.I)
 _NAMED = re.compile(
     r"""((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|
-        credentials?)[a-z0-9_\-]*["']?\s*(?:=|:(?!//))\s*|
+        credentials?)[a-z0-9_\-]{0,60}["']?\s*(?:=|:(?!//))\s*|
         --?(?:password|master-user-password|secret|token|api-key|secret-string)(?:\s+|=))
         (["']?)([^\s"',;}]{6,})\2""",
     re.I | re.X,
@@ -97,7 +97,7 @@ def settings_with_secrets(settings: Iterable[tuple[str, str]]) -> tuple[int, lis
 def replace_them(proof: list[str], store: str) -> str:
     """The fix for secrets in settings."""
     fix = f"Move them to {store}. Then replace each secret with a new one, because old versions of the program keep the old value."
-    if re.search(r"(?:ENCRYPT|MASTER)\w*KEY", " ".join(proof), re.I):
+    if re.search(r"(?:ENCRYPT|MASTER)\w{0,60}KEY", " ".join(proof), re.I):
         fix += " Be careful with the key that locks data: what was locked with the old key cannot be opened with a new one."
     return fix
 
