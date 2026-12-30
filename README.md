@@ -121,6 +121,21 @@ Each one shows what it will change and asks first. Add `--dry-run` to only look.
 
 To see that the guard works, ask your agent to run `hcloud server delete test`. That server does not exist, and OORTIA should step in before the command runs.
 
+## Update it
+
+**Close your AI agents first.** On Windows, an update stops halfway while an agent still uses OORTIA, and the guard then does not work. If that happened, close the agents and run the same line again.
+
+| How you added OORTIA | Run this |
+|---|---|
+| Installed program | `pip install --upgrade git+https://github.com/vineethnj/oortia` |
+| Plugin in Claude Code | `claude plugin marketplace update oortia`, then `claude plugin update oortia@oortia` |
+| Plugin in Codex | `codex plugin marketplace upgrade oortia` |
+| Docker | [Three short steps](docs/docker.md#look-after-it) |
+
+Then start your agent again. In Codex, also trust the hook again, as above.
+
+Have at least version 0.2.1. In older versions, a command made to be slow could keep the guard busy until the agent stopped waiting for it.
+
 ## Share it with a team
 
 With Docker, one OORTIA checks your clouds day and night, and your team's agents use it at one address. Each person gets a key. [How to set it up](docs/docker.md).
