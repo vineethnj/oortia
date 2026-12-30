@@ -1,0 +1,57 @@
+# The guard
+
+The guard reviews each command and tool call before an agent runs it. It gives one of four answers.
+
+| Answer | Meaning | Example |
+|---|---|---|
+| not a cloud action | It stays out of the way | `npm test` |
+| allowed | It only reads | `aws ec2 describe-instances` |
+| needs a person | It changes something, reveals a secret, or cannot be understood | `terraform apply` |
+| blocked | No agent may do it, even with approval | deleting backups, stopping the audit record, giving full control |
+
+Try one yourself. This only reviews the command and never runs it:
+
+```
+oortia guard "terraform destroy"
+```
+
+## What happens in each agent
+
+| Agent | Needs a person | Blocked |
+|---|---|---|
+| Claude Code | It asks you, and you decide | Refused |
+| Codex | Refused. You run it yourself, because Codex ignores "ask" | Refused |
+| Cursor | Refused. You run it yourself | Refused |
+
+"Allowed" never skips Claude Code's or Codex's own questions. For Cursor this is not confirmed. If the guard itself fails on something that looks like a cloud command, it stops the command.
+
+Claude Code 2.1.295 and newer also stop the command when the guard cannot start at all. Older versions let it through in that case.
+
+## Clouds and servers it knows
+
+- **Its own rules:** AWS, Google Cloud, Azure, Kubernetes, Terraform, Docker, GitHub, Hostinger and other common tools.
+- **General rules:** the command-line tools and web addresses of many other companies, such as OVH, Hetzner, DigitalOcean, Scaleway and Vultr. The guard looks at the verb: `list` reads, `delete` needs a person.
+- **Servers:** any command sent over SSH needs a person, unless the guard knows that it only reads. `ssh shop uptime` is allowed. `ssh shop "systemctl restart nginx"` is not.
+- **A tool it has never heard of** gets a question when its words look like a change to a cloud, such as `newcloud servers destroy 12`.
+
+## What it can see through
+
+`sudo`, `bash -c`, `$(...)`, variables, aliases, pipes into a shell, here-documents, `docker run`, `npx`, `xargs`, `find -exec`, `ssh`, Python and Node code on the command line, small script files, `npm run` tasks and simple Makefiles.
+
+## What it cannot see
+
+- What a compiled program, or a tool it does not know, does inside.
+- Scripts that call other scripts several levels deep, or build a command piece by piece.
+- Files changed with an agent's own editing tool, including the agent's settings.
+- Anything an agent does outside its shell and tools.
+
+## The real wall
+
+The guard runs on your computer, so it can be walked around. A limit inside AWS cannot be, because AWS enforces it. These commands print policies for you to add. OORTIA never adds them itself.
+
+- `oortia policy agent-limit` lets agents that come through AWS's own MCP server read settings and nothing else.
+- `oortia policy never` refuses the "blocked" list in AWS. Attach it to the separate login you give to an agent.
+
+Try both on a test account first.
+
+For a server, `oortia policy server` shows how to make a login that can only be read. Never give an agent a login that can use sudo without a password.

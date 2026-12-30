@@ -1,0 +1,165 @@
+# OORTIA
+
+An open-source AI cloud engineer. You, or any AI agent you use, can call it.
+
+It does two jobs:
+
+1. **It checks your cloud.** It looks for security holes, missing backups, wasted money and things about to break. It explains each problem in plain words, with proof and a fix.
+2. **It guards your cloud.** Before Claude Code, Codex or Cursor runs a command, OORTIA reviews it. Reading is free. Changes need a person. A short list, such as deleting backups, is always refused.
+
+OORTIA never changes your cloud. It cannot deploy or fix things yet.
+
+| Where you host | What this version checks |
+|---|---|
+| Google Cloud, AWS, Azure, DigitalOcean, Hetzner, Hostinger, OVHcloud | Your account: firewalls, backups, databases, disks, domains and more. Also your Linux servers |
+| **Any other company,** or your own machine | Your Linux servers, over SSH |
+| GitHub | Your repository and its automated builds |
+
+A missing company can be added with [one small file](docs/add-a-cloud.md).
+
+## Try it in a minute
+
+The demo checks a made-up company. It needs no cloud account and no login. With [uv](https://docs.astral.sh/uv/) you can run it without installing anything:
+
+```
+uvx --from git+https://github.com/vineethnj/oortia oortia demo
+```
+
+To install it, you need Python 3.11 or newer. OORTIA is not on PyPI yet, so take it from here:
+
+```
+pip install git+https://github.com/vineethnj/oortia
+oortia demo
+```
+
+## Check your cloud account
+
+Name the company: `google`, `azure`, `digitalocean`, `hetzner`, `hostinger` or `ovh`.
+
+```
+oortia connect google
+oortia check google
+```
+
+`connect` uses the login already on your computer, shows which account it found, and asks you to confirm it. With more than one project, add its ID to both commands: `oortia connect google <project ID>`, then `oortia check google:<project ID>`. For AWS, [see below](#check-your-own-aws-account).
+
+Use a login that can only read. This explains how to make one:
+
+```
+oortia policy google
+```
+
+Hostinger is the exception: it has no read-only keys. Every key can do what you can do, so give yours an end date and delete it afterwards.
+
+## Check your own server
+
+This works for any Linux server that you can already sign in to with an SSH key:
+
+```
+oortia connect server <user>@<address>
+oortia check server:<user>@<address>
+```
+
+If you sign in with a key file, such as a `.pem` from Amazon, add `--key <file>` to `connect`. A name from your SSH settings works too. `connect` shows which server it found, and you confirm it. OORTIA uses your own SSH program and key. It never asks for a password, and it refuses a server whose identity your computer does not know.
+
+Add `--sudo` to `connect` if your login may use sudo without a password. OORTIA then reads more, such as the firewall. Without it, those things are listed as "not checked".
+
+An SSH login can normally do anything, so the limit is in OORTIA: it sends one fixed script that only reads. For a stronger limit, `oortia policy server` shows how to make a login that can run that script and nothing else. The server enforces it, even if the key is stolen.
+
+## Check your own AWS account
+
+```
+oortia connect aws
+oortia check
+```
+
+`connect` uses the AWS login already on your computer. It shows which account it found, and you confirm it. Nothing is read before that. For a named login, add `--profile <name>`.
+
+The safest way is a separate login that can only read. This prints the exact permissions to give it:
+
+```
+oortia policy read
+```
+
+For a GitHub repository:
+
+```
+oortia connect github <owner>/<repo>
+oortia check github:<owner>/<repo>
+```
+
+Other useful commands: `oortia show <id>` for one problem in full, `oortia dismiss <id> --reason "..."` to hide one you accept, and `oortia checks` for everything it looks at.
+
+## Add it to your AI agent
+
+```
+oortia install claude-code
+oortia install codex
+oortia install cursor
+```
+
+Each one shows what it will change and asks first. Add `--dry-run` to only look. Your agent then gets five tools, all of them read-only, and the guard starts reviewing its commands. In Codex, open `/hooks` and trust the OORTIA hook. Until you do, the guard is off there.
+
+No tool lets an agent approve anything, connect an account, or run a command.
+
+## What you can trust
+
+| Promise | How it is kept |
+|---|---|
+| It cannot change your cloud | Only a fixed list of read calls, and one fixed reading script for servers, can leave the program. Addresses that would show a password or key are not on the list. |
+| It never guesses that something is fine | What it could not check is listed as "not checked", with the reason and what to do about it. |
+| Every problem comes with proof | Each one has evidence, how bad it is, how certain it is, and a fix. |
+| Secrets stay out of AI chats | Known kinds of secrets are removed before text reaches an agent. |
+| It sends nothing home | There is no OORTIA server and no tracking. See [DATA.md](DATA.md). |
+
+## How well it works
+
+These numbers come from tests in this folder, on 30 December 2026.
+
+| Test | Result |
+|---|---|
+| 11 faults planted on a real Ubuntu 24.04 server, read over SSH | 11 found. Two of them only after a mistake in OORTIA was fixed |
+| The same check on Rocky Linux 9 and Alpine 3.25, without planted faults | It worked on both, and nothing was invented |
+| 23 faults planted in a simulated AWS account, beside healthy look-alikes | 23 found, 0 missed, 0 invented |
+| 93 problems planted in six pretend accounts: Google Cloud, Azure, DigitalOcean, Hetzner, Hostinger and OVHcloud | 93 found, and nothing invented in six healthy accounts |
+| 245 other cases for these six, made by another AI that tried to break the checks | 188 right on the first try. The mistakes are now fixed, or listed in the report as not checked |
+| One small, real Google Cloud project, compared with Google's own answers | 3 problems reported, all real. It missed two kinds at first, and finds them now |
+
+The guard was tested with commands written by another AI that had not seen how it works:
+
+| First try, before any fix | Risky commands stopped | False alarms on harmless ones |
+|---|---|---|
+| Big clouds, such as AWS, Google Cloud and Azure | 65 of 70 | 0 of 70 |
+| Smaller companies and commands sent to servers | 50 of 60 | 4 of 70 |
+
+All of these misses are fixed now, but other gaps will exist.
+
+What has not been tested: the Linux servers ran on the author's own computer and were not rented from a hosting company. **One small Google Cloud project is the only real cloud account so far.** AWS, Azure, DigitalOcean, Hetzner, Hostinger and OVHcloud were tested on pretend accounts only. These follow each company's official description, but a real account can still surprise OORTIA. OORTIA itself has only run on Windows so far. Mac and Linux are set up to be tested on GitHub, and have not run yet.
+
+## What it cannot do
+
+- **The guard does not catch everything.** It reviews commands and tool calls, and a determined agent can hide what it does. The real wall is a limit inside your cloud. `oortia policy agent-limit` and `oortia policy never` print two you can add. [More about the guard](docs/guard.md).
+- **It covers part of each cloud**, not all of it. [The full list](docs/checks.md). Each check ends with what it did not look at.
+- **It does not look inside Windows servers.**
+- **It can be wrong.** Read the proof before you act on a finding.
+
+## Remove it
+
+Run these in this order. If you skip the first, agents may keep calling a guard that is gone.
+
+```
+oortia uninstall
+pip uninstall oortia
+```
+
+## Work on it
+
+```
+uv run pytest -n 4
+uv run ruff check .
+uv run python tests/official.py
+```
+
+The last one compares OORTIA with the cloud companies' official descriptions, over the internet.
+
+Found a security problem? See [SECURITY.md](SECURITY.md). Licence: [Apache 2.0](LICENSE).
