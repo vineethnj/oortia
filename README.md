@@ -134,7 +134,7 @@ The guard was tested with commands written by another AI that had not seen how i
 
 All of these misses are fixed now, but other gaps will exist.
 
-What has not been tested: the Linux servers ran on the author's own computer and were not rented from a hosting company. **One small Google Cloud project is the only real cloud account so far.** AWS, Azure, DigitalOcean, Hetzner, Hostinger and OVHcloud were tested on pretend accounts only. These follow each company's official description, but a real account can still surprise OORTIA. OORTIA itself has only run on Windows so far. Mac and Linux are set up to be tested on GitHub, and have not run yet.
+What has not been tested: the Linux servers ran on the author's own computer and were not rented from a hosting company. **One small Google Cloud project is the only real cloud account so far.** AWS, Azure, DigitalOcean, Hetzner, Hostinger and OVHcloud were tested on pretend accounts only. These follow each company's official description, but a real account can still surprise OORTIA. GitHub runs all tests on Linux, Mac and Windows, and they pass there. Checks of real accounts and servers have only been started from a Windows computer so far.
 
 ## What it cannot do
 
