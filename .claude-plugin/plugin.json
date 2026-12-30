@@ -1,0 +1,70 @@
+{
+  "name": "oortia",
+  "version": "0.2.0",
+  "description": "Checks your cloud and explains problems in plain words, and reviews the commands your agent runs before they touch a cloud. It never changes anything.",
+  "author": {
+    "name": "Vineeth N",
+    "url": "https://github.com/vineethnj"
+  },
+  "homepage": "https://github.com/vineethnj/oortia",
+  "repository": "https://github.com/vineethnj/oortia",
+  "license": "Apache-2.0",
+  "keywords": [
+    "cloud",
+    "security",
+    "guard",
+    "google-cloud",
+    "aws",
+    "azure"
+  ],
+  "displayName": "OORTIA",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Monitor|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--directory",
+              "${CLAUDE_PLUGIN_ROOT}",
+              "--no-project",
+              "--no-config",
+              "--quiet",
+              "--python",
+              ">=3.11",
+              "plugin/start.py",
+              "hook",
+              "claude-code"
+            ],
+            "timeout": 60,
+            "onFailure": "block",
+            "statusMessage": "OORTIA is checking this"
+          }
+        ]
+      }
+    ]
+  },
+  "mcpServers": {
+    "oortia": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "--no-project",
+        "--no-config",
+        "--quiet",
+        "--python",
+        ">=3.11",
+        "plugin/start.py",
+        "tools"
+      ],
+      "env": {
+        "OORTIA_RUN": "uvx --from git+https://github.com/vineethnj/oortia oortia"
+      }
+    }
+  }
+}

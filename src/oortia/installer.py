@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .here import SOURCE, temporary
+
 AGENTS = {"claude-code": "Claude Code", "codex": "Codex", "cursor": "Cursor"}
 
 
@@ -109,11 +111,11 @@ def _with_hook(agent: str, data: dict[str, Any]) -> dict[str, Any]:
         for event in ("beforeShellExecution", "beforeMCPExecution"):
             events[event] = [*events.get(event, []), entry]
         return {"version": 1, **data, "hooks": events}
-    hook: dict[str, Any] = {"type": "command", "command": _line(argv), "timeout": 20, "statusMessage": "OORTIA is checking this"}
+    # onFailure: if the guard itself breaks, the command does not run. Claude Code honours it from 2.1.295, Codex in its newer versions.
+    hook: dict[str, Any] = {"type": "command", "command": _line(argv), "timeout": 20, "onFailure": "block", "statusMessage": "OORTIA is checking this"}
     matcher = "^(Bash|mcp__.*)$"
     if agent == "claude-code":
         matcher = "Bash|PowerShell|Monitor|mcp__.*"
-        hook["onFailure"] = "block"  # honoured by Claude Code 2.1.295 and later
         if " " in argv[0]:  # no shell involved, so a space in the path is safe
             hook |= {"command": argv[0], "args": argv[1:]}
     events["PreToolUse"] = [*events.get("PreToolUse", []), {"matcher": matcher, "hooks": [hook]}]
@@ -129,6 +131,8 @@ def _cli(agent: str) -> str | None:
 
 
 def install_steps(agent: str, guard: bool = True, server: bool = True) -> list[Step]:
+    if temporary():
+        raise InstallError(f"uvx runs OORTIA from a temporary place, so an agent could not find it later. Install it first: uv tool install {SOURCE}")
     steps = []
     if server and agent == "cursor":
         path = _folder(agent) / "mcp.json"

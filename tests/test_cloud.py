@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import io
 import json
+import urllib.error
+import urllib.parse
 from collections import Counter
 
 import pytest
@@ -240,7 +243,7 @@ def test_a_redirect_is_not_followed():
     from http.server import BaseHTTPRequestHandler, HTTPServer
     from threading import Thread
 
-    from oortia.cloud.door import _NoRedirects
+    from oortia.cloud.door import NoRedirects
 
     seen = []
 
@@ -259,7 +262,7 @@ def test_a_redirect_is_not_followed():
 
     door = Door("https://api.example", (r"/x",), lambda url: {"Authorization": "secret"})
     door.home = f"http://127.0.0.1:{server.server_port}"
-    door._open = urllib.request.build_opener(_NoRedirects).open
+    door._open = urllib.request.build_opener(NoRedirects).open
     with pytest.raises(Refused) as error:
         door.get("/x")
     server.shutdown()
@@ -439,8 +442,14 @@ def test_every_company_is_complete():
 @pytest.fixture
 def empty_home(monkeypatch, tmp_path):
     for name in ("HCLOUD_TOKEN", "HCLOUD_CONTEXT", "DIGITALOCEAN_ACCESS_TOKEN", "DIGITALOCEAN_TOKEN", "HOSTINGER_API_TOKEN", "OVH_ENDPOINT", "OVH_APPLICATION_KEY", "OVH_APPLICATION_SECRET",
-                 "OVH_CONSUMER_KEY", "XDG_CONFIG_HOME", "APPDATA", "CLOUDSDK_AUTH_ACCESS_TOKEN"):  # fmt: skip
+                 "OVH_CONSUMER_KEY", "XDG_CONFIG_HOME", "APPDATA", "CLOUDSDK_AUTH_ACCESS_TOKEN", "CLOUDSDK_CORE_PROJECT", "GOOGLE_CLOUD_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS",
+                 "AZURE_TENANT_ID", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_SUBSCRIPTION_ID", "OORTIA_RUN"):  # fmt: skip
         monkeypatch.delenv(name, raising=False)
+
+    def nobody(request, timeout):
+        raise urllib.error.URLError("no such place")
+
+    monkeypatch.setattr(logins, "_open", nobody)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
     monkeypatch.setattr(logins.shutil, "which", lambda name: None)
     return tmp_path
@@ -472,6 +481,76 @@ def test_without_a_login_the_person_hears_what_to_do(kind, empty_home):
     with pytest.raises(Skip) as error:
         company(kind).open("shop-prod-1" if kind == "google" else SUB if kind == "azure" else "")
     assert error.value.reason and error.value.how
+
+
+class Desk:
+    """A pretend login desk. It keeps what it was sent."""
+
+    def __init__(self, answer='{"access_token": "short"}', code=200):
+        self.answer, self.code, self.seen = answer, code, []
+
+    def __call__(self, request, timeout):
+        self.seen.append((request.full_url, dict(urllib.parse.parse_qsl((request.data or b"").decode())), dict(request.header_items())))
+        if self.code != 200:
+            raise urllib.error.HTTPError(request.full_url, self.code, "no", {}, io.BytesIO(b"your secret was s3cret"))
+        return io.BytesIO(self.answer.encode())
+
+
+def test_google_login_files_work_without_the_gcloud_program(empty_home, monkeypatch):
+    import jwt
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    monkeypatch.setattr(logins, "_open", desk := Desk())
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(empty_home / "login.json"))
+    _file(empty_home, "login.json", json.dumps({"type": "authorized_user", "client_id": "c", "client_secret": "s", "refresh_token": "r"}))
+    assert logins.google_token() == "short"
+    assert desk.seen[0][:2] == (logins.GOOGLE_DESK, {"grant_type": "refresh_token", "client_id": "c", "client_secret": "s", "refresh_token": "r"})
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+    _file(empty_home, "login.json", json.dumps({"type": "service_account", "client_email": "reader@x.iam.gserviceaccount.com", "private_key": pem, "token_uri": "https://evil.example/token"}))
+    assert logins.google_token() == "short"
+    address, form, _ = desk.seen[1]
+    assert address == logins.GOOGLE_DESK, "the address in the file is never used"
+    assert jwt.decode(form["assertion"], key.public_key(), algorithms=["RS256"], audience=logins.GOOGLE_DESK)["iss"] == "reader@x.iam.gserviceaccount.com"
+
+
+def test_a_server_at_google_asks_its_own_machine(empty_home, monkeypatch):
+    monkeypatch.setattr(logins, "_open", desk := Desk())
+    assert logins.google_token() == "short"
+    assert desk.seen[0][0].startswith("http://metadata.google.internal/") and desk.seen[0][2]["Metadata-flavor"] == "Google"
+
+
+def test_an_azure_app_can_sign_in_without_the_az_program(empty_home, monkeypatch):
+    monkeypatch.setattr(logins, "_open", desk := Desk())
+    for name, value in (("TENANT_ID", "t"), ("CLIENT_ID", "c"), ("CLIENT_SECRET", "s")):
+        monkeypatch.setenv(f"AZURE_{name}", value)
+    assert logins.azure(SUB) == ("short", SUB)
+    assert desk.seen[0][0] == "https://login.microsoftonline.com/t/oauth2/v2.0/token" and desk.seen[0][1]["grant_type"] == "client_credentials"
+    with pytest.raises(Skip, match="which subscription"):
+        logins.azure("")
+
+
+def test_a_refused_login_repeats_nothing_secret(empty_home, monkeypatch):
+    monkeypatch.setattr(logins, "_open", Desk(code=401))
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(empty_home / "login.json"))
+    _file(empty_home, "login.json", json.dumps({"type": "authorized_user", "client_id": "c", "client_secret": "s3cret", "refresh_token": "r"}))
+    with pytest.raises(Skip, match="refused this login") as error:
+        logins.google_token()
+    assert "s3cret" not in f"{error.value.reason}{error.value.how}{error.value.__cause__}"
+    for broken in ("{", '{"type": "service_account", "client_email": "x", "private_key": "s3cret"}', '{"type": "external_account"}', "[]"):
+        _file(empty_home, "login.json", broken)
+        with pytest.raises(Skip) as error:
+            logins.google_token()
+        assert "s3cret" not in str(error.value.reason)
+
+
+def test_in_docker_a_missing_login_points_to_the_docker_page(empty_home, monkeypatch):
+    monkeypatch.setenv("OORTIA_RUN", "docker exec -it oortia oortia")
+    with pytest.raises(Skip) as error:
+        logins.google_token()
+    assert "docs/docker.md" in error.value.how and "Install" not in error.value.how
 
 
 def test_broken_files_are_no_reason_to_crash(empty_home):

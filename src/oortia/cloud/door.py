@@ -33,7 +33,7 @@ class Refused(Exception):
         self.status, self.path, self.code, self.message = status, path, code, message
 
 
-class _NoRedirects(urllib.request.HTTPRedirectHandler):
+class NoRedirects(urllib.request.HTTPRedirectHandler):
     """A redirect could carry the login to another computer."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -74,7 +74,7 @@ class Door:
         self._reads = [re.compile(p) for p in reads]
         self._questions = [re.compile(p) for p in questions]
         self._headers = headers
-        self._open = opener or urllib.request.build_opener(_NoRedirects).open
+        self._open = opener or urllib.request.build_opener(NoRedirects).open
         self._per_minute, self._sent, self._turn = per_minute, deque(maxlen=per_minute or 1), threading.Lock()
 
     def _wait_for_a_turn(self) -> None:

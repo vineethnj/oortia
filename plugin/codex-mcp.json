@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "oortia": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-project",
+        "--no-config",
+        "--quiet",
+        "--python",
+        ">=3.11",
+        "plugin/start.py",
+        "tools"
+      ],
+      "cwd": ".",
+      "env": {
+        "OORTIA_RUN": "uvx --from git+https://github.com/vineethnj/oortia oortia"
+      },
+      "startup_timeout_sec": 120
+    }
+  }
+}

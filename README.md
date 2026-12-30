@@ -92,15 +92,38 @@ Other useful commands: `oortia show <id>` for one problem in full, `oortia dismi
 
 ## Add it to your AI agent
 
+Your agent gets five tools, all of them read-only, and the guard reviews its commands. No tool lets an agent approve anything, connect an account, or run a command. Choose **one** of these two ways.
+
+**As a plugin,** for Claude Code and Codex. You need [uv](https://docs.astral.sh/uv/getting-started/installation/). Install it first: without it, neither the guard nor the tools can start.
+
+```
+claude plugin marketplace add vineethnj/oortia
+claude plugin install oortia@oortia
+```
+
+```
+codex plugin marketplace add vineethnj/oortia
+```
+
+In Codex, then open `/plugins` and install OORTIA. The first start fetches what the tools need, so give it a minute.
+
+**With the installed program,** for Claude Code, Codex and Cursor:
+
 ```
 oortia install claude-code
 oortia install codex
 oortia install cursor
 ```
 
-Each one shows what it will change and asks first. Add `--dry-run` to only look. Your agent then gets five tools, all of them read-only, and the guard starts reviewing its commands. In Codex, open `/hooks` and trust the OORTIA hook. Until you do, the guard is off there.
+Each one shows what it will change and asks first. Add `--dry-run` to only look.
 
-No tool lets an agent approve anything, connect an account, or run a command.
+**In Codex the guard is off until you trust it.** Open `/hooks` and trust the OORTIA hook, again after each update. The plugin's guard needs Codex 0.131 or newer. Older versions show the tools but skip the guard without a word.
+
+To see that the guard works, ask your agent to run `hcloud server delete test`. That server does not exist, and OORTIA should step in before the command runs.
+
+## Share it with a team
+
+With Docker, one OORTIA checks your clouds day and night, and your team's agents use it at one address. Each person gets a key. [How to set it up](docs/docker.md).
 
 ## What you can trust
 
@@ -125,6 +148,14 @@ These numbers come from tests in this folder, on 30 December 2026.
 | 245 other cases for these six, made by another AI that tried to break the checks | 188 right on the first try. The mistakes are now fixed, or listed in the report as not checked |
 | One small, real Google Cloud project, compared with Google's own answers | 3 problems reported, all real. It missed two kinds at first, and finds them now |
 
+The plugin and the Docker version were tried on one Windows computer, with a pretend AI and no real cloud:
+
+| Test | Result |
+|---|---|
+| The plugin in Claude Code 2.1.226 and Codex 0.180, also with a slow first start | The tools answered, and the guard stopped every delete. In Codex, only after it was trusted |
+| The plugin in Codex 0.125 | The tools answered. The guard did not run: that version is too old for it |
+| The Docker version, with both agents using its address | A wrong key was refused, checks ran on the timer, and keys and reports survived a restart |
+
 The guard was tested with commands written by another AI that had not seen how it works:
 
 | First try, before any fix | Risky commands stopped | False alarms on harmless ones |
@@ -145,7 +176,9 @@ What has not been tested: the Linux servers ran on the author's own computer and
 
 ## Remove it
 
-Run these in this order. If you skip the first, agents may keep calling a guard that is gone.
+The plugin: `claude plugin uninstall oortia@oortia`, or `/plugins` in Codex. Your reports stay in the folder `.oortia` in your home folder until you delete it.
+
+The program: run these in this order. If you skip the first, agents may keep calling a guard that is gone.
 
 ```
 oortia uninstall
@@ -158,8 +191,9 @@ pip uninstall oortia
 uv run pytest -n 4
 uv run ruff check .
 uv run python tests/official.py
+docker build -t oortia . && python tests/container.py oortia
 ```
 
-The last one compares OORTIA with the cloud companies' official descriptions, over the internet.
+The third compares OORTIA with the cloud companies' official descriptions, over the internet. The last one tests the Docker version.
 
 Found a security problem? See [SECURITY.md](SECURITY.md). Licence: [Apache 2.0](LICENSE).

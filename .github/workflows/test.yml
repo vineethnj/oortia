@@ -20,3 +20,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv run --locked --python ${{ matrix.python }} ruff check .
       - run: uv run --locked --python ${{ matrix.python }} pytest -n 4
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t oortia .
+      - run: python3 tests/container.py oortia

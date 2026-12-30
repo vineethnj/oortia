@@ -13,9 +13,12 @@
 
 ## Where it goes
 
-- Requests go straight from your computer to the cloud company, GitHub and your servers, with the login you already have. OORTIA does not store passwords or keys. Hetzner and Hostinger do not say whose key it is, so OORTIA keeps a short fingerprint to notice a different key. It cannot be turned back into the key. For a server it can remember where your key file is, and only `ssh` opens it.
+- Requests go straight from your computer to the cloud company, GitHub and your servers, with the login you already have. OORTIA does not store passwords or keys. On a server without the `gcloud` or `az` program, it swaps the login you gave it for a short one, only at Google's (`oauth2.googleapis.com`) or Microsoft's (`login.microsoftonline.com`) own address. Hetzner and Hostinger do not say whose key it is, so OORTIA keeps a short fingerprint to notice a different key. It cannot be turned back into the key. For a server it can remember where your key file is, and only `ssh` opens it.
 - Reports, dismissed problems and a record of guard decisions are kept in one file on your computer: `~/.oortia/oortia.db`. The record holds only commands that touch a cloud. Known kinds of secrets are removed first.
 - **If an AI agent calls OORTIA, the answer goes to that agent's AI company.** It includes names of your resources and what is wrong with them. If you do not want that, use the command line yourself and do not install the server.
+
+- **If you share it with a team** through [Docker](docs/docker.md), everybody with a key can read the reports of everything that is connected. Of each key, only a fingerprint and the day of its last use are stored.
+- **The plugin** gets its code from GitHub, and its libraries from the public Python package index, on the first start.
 
 ## What it leaves on a server
 
@@ -23,4 +26,4 @@ OORTIA makes no files of its own there. Linux writes its usual log lines: that s
 
 ## Delete it
 
-`oortia uninstall` removes OORTIA from your agents and deletes the stored file. If you made a special login on a server, remove it there.
+`oortia uninstall` removes OORTIA from your agents and deletes the stored file. For the plugin and for Docker, see [the README](README.md#remove-it) and [the Docker page](docs/docker.md#look-after-it). If you made a special login on a server, remove it there.

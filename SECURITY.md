@@ -22,6 +22,8 @@ Most useful to us:
 | An agent approves its own action | No approve tool exists. Approval happens in the agent's own question to you, or in your terminal. |
 | An agent switches the guard off | Commands that edit the guard's settings or record need a person. |
 | Hidden instructions in names, files or server answers | Text from outside is cleaned, shortened and marked as data. |
+| A stranger finds the address of a team's OORTIA | Every request needs a key. Keys are long, random and stored only as fingerprints. Without one, the address says "ok" and nothing else. |
+| Somebody in a team, or their agent, misuses the shared address | It offers the same five read-only tools. Connecting a cloud and making keys work only in a terminal on the server. |
 | Someone edits the record | Each entry is chained to the one before, so `oortia log --verify` shows changes. |
 
 ## What it does not protect
@@ -30,4 +32,6 @@ Most useful to us:
 - An agent that edits its own settings with a file tool, not a command, can switch the guard off.
 - Someone with full access to your computer can rebuild the whole record so that it looks unchanged.
 - The guard does not see what a compiled program or an unknown tool does inside.
+- OORTIA has no HTTPS of its own. If other computers use a shared OORTIA, put HTTPS or a private network in front of it.
+- Everybody with a key to a shared OORTIA sees everything that is connected to it.
 - OORTIA has not been reviewed by an outside security expert.

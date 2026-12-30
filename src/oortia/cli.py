@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import argparse
+import builtins
 import json
 import os
+import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from . import __version__
 from .cloud import COMPANIES, company
+from .here import here
 
 AREA_NAMES = ("security", "backups", "reliability", "cost", "performance", "deployments", "upkeep", "incidents")
+
+
+def print(*words: object, **options) -> None:  # noqa: A001 - every hint such as `oortia check` passes here
+    builtins.print(*map(here, words), **options)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -80,6 +87,13 @@ def _parser() -> argparse.ArgumentParser:
         if name == "install":
             c.add_argument("--no-guard", action="store_true", help="add only the server")
             c.add_argument("--no-server", action="store_true", help="add only the guard")
+    c = add("serve", "Share the five read-only tools with a team, at one address. Each person needs a key.")
+    c.add_argument("--host", default=os.environ.get("OORTIA_HOST") or "127.0.0.1", help="127.0.0.1 is this computer only, and the standard")
+    c.add_argument("--port", type=int, default=8080)
+    c.add_argument("--every", default="", metavar="TIME", help="also check everything that is connected on a timer, for example 24h")
+    c = add("key", "List the team's keys, make one, or take one away.")
+    c.add_argument("name", nargs="?", help="whose key it is, for example anna")
+    c.add_argument("--remove", action="store_true", help="this key stops working at once")
     add("mcp", "Start the MCP server. AI agents run this, not people.")
     c = add("hook", "Used by AI agents to ask the guard.")
     c.add_argument("agent", choices=("claude-code", "codex", "cursor"))
@@ -96,6 +110,30 @@ def _yes(question: str) -> bool:
     return False
 
 
+def _key(args, store) -> int:
+    if not args.name:
+        for k in store.keys():
+            print(f"{k['name']:<24} made {k['made'][:10]}, {'last used ' + k['used'] if k['used'] else 'never used'}")
+        if not store.keys():
+            print("Nobody has a key yet. Make one, for example: oortia key anna")
+        return 0
+    if args.remove:
+        gone = store.remove_key(args.name)
+        print(f"The key of {args.name} no longer works." if gone else f"There is no key for {args.name}.")
+        return 0 if gone else 1
+    if not re.fullmatch(r"[A-Za-z0-9][\w.@-]{0,39}", args.name):
+        print("Use a short name of letters and numbers, for example: oortia key anna", file=sys.stderr)
+        return 2
+    if not sys.stdout.isatty():
+        print("A person must do this in a terminal, so that the key does not end up in an AI chat or a log.", file=sys.stderr)
+        return 1
+    if any(k["name"] == args.name for k in store.keys()) and not _yes(f"{args.name} has a key already. A new one makes the old one stop."):
+        return 1
+    print(f"The key of {args.name}. It is shown only now, so save it in a password manager:\n\n{store.add_key(args.name)}\n")
+    print("It opens OORTIA's reports, and nothing else. It cannot change a cloud or connect one.")
+    return 0
+
+
 def _colour() -> bool:
     return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
@@ -104,7 +142,7 @@ def _print_report(report, store, args) -> None:
     from . import render
 
     if args.json:
-        print(json.dumps({**report.to_dict(), "coverage": report.coverage(), "dismissed": store.dismissed()}, indent=2))
+        builtins.print(json.dumps(here({**report.to_dict(), "coverage": report.coverage(), "dismissed": store.dismissed()}), indent=2))
     else:
         print(render.text(report, store.dismissed(), 1000 if args.all else 5, _colour()))
 
@@ -304,6 +342,17 @@ def _run(args) -> int:
     store = engine.store
     if args.command == "connect":
         return _connect(args, engine)
+    if args.command == "key":
+        return _key(args, store)
+    if args.command == "serve":
+        from .team import seconds, serve
+
+        every = seconds(args.every) if args.every else 0
+        if args.host not in ("127.0.0.1", "localhost", "::1") and not os.environ.get("OORTIA_HOST"):
+            print("Note: other computers can reach this address. Put HTTPS in front of it, because the key travels with every request.")
+        print(f"OORTIA listens on http://{args.host}:{args.port}/mcp. Stop it with Ctrl+C.", flush=True)
+        serve(args.host, args.port, every)
+        return 0
     if args.command == "connections":
         for c in store.connections():
             print(f"{c['id']:<30} {c['account']:<20} read-only, confirmed {c['confirmed'][:10]}")

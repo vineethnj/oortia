@@ -1,0 +1,37 @@
+{
+  "name": "oortia",
+  "version": "0.2.0",
+  "description": "Checks your cloud and explains problems in plain words, and reviews the commands your agent runs before they touch a cloud. It never changes anything.",
+  "author": {
+    "name": "Vineeth N",
+    "url": "https://github.com/vineethnj"
+  },
+  "homepage": "https://github.com/vineethnj/oortia",
+  "repository": "https://github.com/vineethnj/oortia",
+  "license": "Apache-2.0",
+  "keywords": [
+    "cloud",
+    "security",
+    "guard",
+    "google-cloud",
+    "aws",
+    "azure"
+  ],
+  "skills": "./skills/",
+  "hooks": "./plugin/codex-hooks.json",
+  "mcpServers": "./plugin/codex-mcp.json",
+  "interface": {
+    "displayName": "OORTIA",
+    "shortDescription": "Checks your cloud and guards it",
+    "longDescription": "Checks your cloud and explains problems in plain words, and reviews the commands your agent runs before they touch a cloud. It never changes anything.",
+    "developerName": "Vineeth N",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read"
+    ],
+    "websiteURL": "https://github.com/vineethnj/oortia",
+    "defaultPrompt": [
+      "Check my cloud with OORTIA and explain the worst problems."
+    ]
+  }
+}

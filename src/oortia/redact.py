@@ -29,6 +29,7 @@ KNOWN_SECRETS: dict[str, re.Pattern[str]] = {
     "AI provider key": re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}"),
     "PyPI token": re.compile(r"\bpypi-[A-Za-z0-9_\-]{40,}"),
     "npm token": re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"),
+    "OORTIA team key": re.compile(r"\boortia_[A-Za-z0-9_\-]{40,}"),
     "signed web token": re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
 }
 

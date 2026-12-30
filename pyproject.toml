@@ -13,7 +13,8 @@ license-files = ["LICENSE"]
 keywords = ["aws", "google-cloud", "azure", "cloud", "mcp", "security", "agent"]
 classifiers = ["Development Status :: 3 - Alpha", "Environment :: Console", "Programming Language :: Python :: 3"]
 # Kept short on purpose: every package here is one more thing you would have to trust.
-dependencies = ["boto3>=1.40,<2", "mcp>=2.4,<3"]
+# mcp brings the other three along. They are named because OORTIA uses them itself.
+dependencies = ["boto3>=1.40,<2", "mcp>=2.4,<3", "pyjwt[crypto]>=2.10,<3", "starlette>=0.48,<2", "uvicorn>=0.31,<1"]
 
 [project.urls]
 Repository = "https://github.com/vineethnj/oortia"
@@ -35,7 +36,7 @@ dev = [
 path = "src/oortia/__init__.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "README.md", "LICENSE", "SECURITY.md", "DATA.md"]
+include = ["src", "tests", "docs", "plugin", "skills", ".claude-plugin", ".codex-plugin", ".agents", "Dockerfile", "README.md", "LICENSE", "SECURITY.md", "DATA.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

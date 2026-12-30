@@ -959,6 +959,9 @@ source = { editable = "." }
 dependencies = [
     { name = "boto3" },
     { name = "mcp" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -974,6 +977,9 @@ dev = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.40,<2" },
     { name = "mcp", specifier = ">=2.4,<3" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10,<3" },
+    { name = "starlette", specifier = ">=0.48,<2" },
+    { name = "uvicorn", specifier = ">=0.31,<1" },
 ]
 
 [package.metadata.requires-dev]

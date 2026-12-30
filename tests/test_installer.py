@@ -76,6 +76,8 @@ def test_codex_users_are_told_the_guard_is_off_until_trusted(sealed_off, tools, 
 def test_guards_stop_the_action_when_they_fail(sealed_off, tools):
     cli.main(["install", "claude-code", "--yes"])
     cli.main(["install", "cursor", "--yes"])
+    cli.main(["install", "codex", "--yes"])
+    assert json.loads(files(sealed_off)["codex"].read_text())["hooks"]["PreToolUse"][0]["hooks"][0]["onFailure"] == "block"
     claude = json.loads(files(sealed_off)["claude-code"].read_text())["hooks"]["PreToolUse"][0]
     assert claude["hooks"][0]["onFailure"] == "block" and "PowerShell" in claude["matcher"]
     cursor = json.loads(files(sealed_off)["cursor"].read_text())["hooks"]

@@ -1,0 +1,205 @@
+{
+ "tools": [
+  {
+   "annotations": {
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Show which clouds and repositories a person has connected, and how to connect more.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "list_connections",
+   "outputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "title": "List connections"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": true
+   },
+   "description": "Start a read-only check of a cloud account, a Linux server at any company, or a repository.\n\n        Returns a scan_id at once; ask get_findings for the result.",
+   "inputSchema": {
+    "properties": {
+     "target": {
+      "default": "",
+      "description": "Leave out if only one thing is connected. Targets are: demo, server:<name>, google:<project>, azure:<subscription>, aws, aws:<profile>, digitalocean, hetzner, hostinger, ovh, github:<owner>/<repo>. Any Linux server works, from any company.",
+      "type": "string"
+     },
+     "areas": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "security",
+          "backups",
+          "reliability",
+          "cost",
+          "performance",
+          "deployments",
+          "upkeep",
+          "incidents"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Leave out to check all eight areas."
+     },
+     "regions": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "AWS regions. Leave out to check every region in use."
+     }
+    },
+    "type": "object"
+   },
+   "name": "check",
+   "outputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "title": "Check a cloud"
+  },
+  {
+   "annotations": {
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Get the ranked problems from a check, with evidence, fixes and what could not be checked.",
+   "inputSchema": {
+    "properties": {
+     "scan_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "From check. Leave out for the newest check."
+     },
+     "limit": {
+      "default": 5,
+      "description": "How many kinds of problem to return, worst first.",
+      "maximum": 50,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "finding_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Return one finding in full, with commands a person can run."
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_findings",
+   "outputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "title": "Get findings"
+  },
+  {
+   "annotations": {
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Ask before touching a cloud. Answers: allowed, needs a person, blocked, or not a cloud action. Runs nothing.",
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "description": "The exact shell command, or the name of an MCP tool.",
+      "type": "string"
+     },
+     "kind": {
+      "default": "bash",
+      "description": "How the action would run.",
+      "enum": [
+       "bash",
+       "powershell",
+       "mcp_tool"
+      ],
+      "type": "string"
+     },
+     "arguments": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The arguments, for an MCP tool."
+     },
+     "server_name": {
+      "default": "",
+      "description": "The MCP server's name, for an MCP tool.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   },
+   "name": "review_action",
+   "outputSchema": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "string"
+    }
+   },
+   "title": "Review a cloud action"
+  },
+  {
+   "annotations": {
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "List everything OORTIA checks today, so you can say what it does not cover.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "list_checks",
+   "outputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "title": "List checks"
+  }
+ ]
+}

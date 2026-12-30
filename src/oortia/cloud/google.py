@@ -137,7 +137,7 @@ class Google(Cloud):
 
     @classmethod
     def usual(cls) -> str:
-        return logins.ask("gcloud", "config", "get-value", "project").splitlines()[-1].strip()
+        return logins.google_project()
 
     def read(self, service: str, path: str, body: Any = None, **query: Any) -> Any:
         door = self.doors[service]

@@ -12,10 +12,16 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
+from ..here import SOURCE, in_docker
 from ..scan import Skip
+from .door import NoRedirects
 
 
 def variable(*names: str) -> str:
@@ -30,6 +36,8 @@ def fingerprint(secret: str) -> str:
 def ask(program: str, *words: str) -> str:
     """Runs one fixed command of the company's own tool, such as `gcloud auth print-access-token`."""
     found = shutil.which(program)
+    if not found and in_docker():
+        raise Skip("This container has no login for it.", f"How to give it one: {SOURCE.removeprefix('git+')}/blob/main/docs/docker.md")
     if not found:
         raise Skip(f"The program {program} was not found on this computer.", f"Install {program} and sign in with it, then repeat.")
     quiet = {"CLOUDSDK_CORE_DISABLE_PROMPTS": "1", "AZURE_CORE_NO_COLOR": "1", "AZURE_CORE_COLLECT_TELEMETRY": "0"}
@@ -97,12 +105,69 @@ def ovh() -> dict[str, str]:
     return found | {"endpoint": place} if all(found.values()) else {}
 
 
+#: These three places only hand out a short login. They never get anything else from OORTIA.
+GOOGLE_DESK, GOOGLE_INSIDE = "https://oauth2.googleapis.com/token", "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+AZURE_DESK = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
+_open = urllib.request.build_opener(NoRedirects).open
+
+
+def _token(address: str, form: dict[str, str] | None = None, headers: dict[str, str] | None = None, wait: float = 20) -> str:
+    """Swaps the login on this server for a short one. An error says why, and never repeats what was sent."""
+    data = urllib.parse.urlencode(form).encode() if form else None
+    try:
+        with _open(urllib.request.Request(address, data, headers or {}), timeout=wait) as answer:
+            return str(json.loads(answer.read(1_000_000))["access_token"])
+    except urllib.error.HTTPError as error:
+        raise Skip(f"The company refused this login (answer {error.code}).", "Make a new one, then repeat the check.") from None
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Skip("The company's login desk did not answer.", "Repeat the check.") from None
+
+
+def _google_file(path: str) -> str:
+    """A login file, for servers without the gcloud program. Google's own tools use the same setting."""
+    try:
+        login = json.loads(Path(path).read_text(encoding="utf-8"))
+        if login["type"] == "authorized_user":
+            return _token(GOOGLE_DESK, {"grant_type": "refresh_token"} | {k: login[k] for k in ("client_id", "client_secret", "refresh_token")})
+        if login["type"] == "service_account":
+            import jwt
+
+            now = int(time.time())
+            claims = {"iss": login["client_email"], "scope": "https://www.googleapis.com/auth/cloud-platform", "aud": GOOGLE_DESK, "iat": now, "exp": now + 600}
+            proof = jwt.encode(claims, login["private_key"], algorithm="RS256")
+            return _token(GOOGLE_DESK, {"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": proof})
+    except Skip:
+        raise
+    except Exception:  # noqa: BLE001 - the text of the error could hold a part of the key
+        raise Skip("The file named in GOOGLE_APPLICATION_CREDENTIALS cannot be read as a Google login.", "Make a new one, then repeat.") from None
+    raise Skip("The file named in GOOGLE_APPLICATION_CREDENTIALS holds a kind of login that OORTIA does not know.", "Use a service account.")
+
+
 def google_token() -> str:
-    return variable("CLOUDSDK_AUTH_ACCESS_TOKEN") or ask("gcloud", "auth", "print-access-token").splitlines()[-1].strip()
+    if token := variable("CLOUDSDK_AUTH_ACCESS_TOKEN"):
+        return token
+    if not shutil.which("gcloud"):
+        if file := variable("GOOGLE_APPLICATION_CREDENTIALS"):
+            return _google_file(file)
+        try:  # a server at Google can ask the machine it runs on
+            return _token(GOOGLE_INSIDE, headers={"Metadata-Flavor": "Google"}, wait=2)
+        except Skip:
+            pass
+    return ask("gcloud", "auth", "print-access-token").splitlines()[-1].strip()
+
+
+def google_project() -> str:
+    return variable("CLOUDSDK_CORE_PROJECT", "GOOGLE_CLOUD_PROJECT") or ask("gcloud", "config", "get-value", "project").splitlines()[-1].strip()
 
 
 def azure(subscription: str = "") -> tuple[str, str]:
     """(token, subscription id)"""
+    tenant, app, secret = (variable(f"AZURE_{n}") for n in ("TENANT_ID", "CLIENT_ID", "CLIENT_SECRET"))
+    if tenant and app and secret and not shutil.which("az"):
+        if not (subscription := subscription or variable("AZURE_SUBSCRIPTION_ID")):
+            raise Skip("Azure needs to know which subscription.", "Add its ID: oortia connect azure <subscription ID>")
+        form = {"grant_type": "client_credentials", "client_id": app, "client_secret": secret, "scope": "https://management.azure.com/.default"}
+        return _token(AZURE_DESK.format(tenant=urllib.parse.quote(tenant, safe="")), form), subscription
     words = ["account", "get-access-token", "--resource", "https://management.azure.com/", "--output", "json"]
     try:
         answer = json.loads(ask("az", *words, *(["--subscription", subscription] if subscription else [])))

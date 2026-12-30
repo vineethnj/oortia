@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|mcp__.*)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --directory \"${PLUGIN_ROOT}\" --no-project --no-config --quiet --python \">=3.11\" plugin/start.py hook codex",
+            "timeout": 60,
+            "onFailure": "block",
+            "statusMessage": "OORTIA is checking this"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -945,7 +945,7 @@ def review_tool(tool: str, arguments: Any, server: str = "") -> Decision:
     match = re.match(r"^mcp__(.+?)__(.+)$", tool)
     if match:
         server, tool = server or match.group(1), match.group(2)
-    if server.lower() == "oortia":
+    if server.lower() in ("oortia", "plugin_oortia_oortia"):  # the second is its name when it comes from the plugin
         return NOT_CLOUD
     plain = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", tool).lower()
     if not _CLOUD_SERVER.search(f"{server} {tool}"):

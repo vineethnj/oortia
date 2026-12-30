@@ -25,7 +25,9 @@ oortia guard "terraform destroy"
 
 "Allowed" never skips Claude Code's or Codex's own questions. For Cursor this is not confirmed. If the guard itself fails on something that looks like a cloud command, it stops the command.
 
-Claude Code 2.1.295 and newer also stop the command when the guard cannot start at all. Older versions let it through in that case.
+Claude Code 2.1.295 and newer also stop the command when the guard cannot start at all, and so do the newest versions of Codex. Older versions let it through in that case.
+
+In Codex the guard is off until you open `/hooks` and trust it. If OORTIA came as a plugin, Codex must be 0.131 or newer, because older versions ignore a plugin's guard.
 
 ## Clouds and servers it knows
 

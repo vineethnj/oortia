@@ -59,6 +59,8 @@ class Oortia:
 
     def __init__(self, store: Store | None = None) -> None:
         self.store = store or Store()
+        self._busy: dict[tuple, str] = {}  # what runs in the background now, so that ten people asking make one check
+        self._lock = threading.Lock()
 
     # Connections
 
@@ -113,13 +115,20 @@ class Oortia:
     def start(self, target: str = "", areas: Sequence[str] | None = None, regions: Sequence[str] | None = None) -> str:
         """Run the checks in the background and return an ID to ask about later."""
         target = self.usual(target)
-        id = self._begin(target, areas)
+        same = (target, tuple(sorted(areas or ())), tuple(sorted(regions or ())))
+        with self._lock:
+            if same in self._busy:
+                return self._busy[same]
+            id = self._busy[same] = self._begin(target, areas)
 
         def work() -> None:
             try:
                 self._run(id, target, areas, regions)
             except Exception:  # noqa: BLE001, S110 - _run has already stored the reason
                 pass
+            finally:
+                with self._lock:
+                    self._busy.pop(same, None)
 
         threading.Thread(target=work, daemon=True, name=id).start()
         return id

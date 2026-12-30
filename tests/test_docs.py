@@ -9,7 +9,7 @@ from oortia.cli import _parser
 from oortia.mcp_server import NOT_COVERED, catalogue
 
 ROOT = Path(__file__).parent.parent
-PAGES = [ROOT / name for name in ("README.md", "DATA.md", "SECURITY.md", "docs/guard.md", "docs/checks.md", "docs/add-a-cloud.md")]
+PAGES = [ROOT / name for name in ("README.md", "DATA.md", "SECURITY.md", "docs/guard.md", "docs/checks.md", "docs/add-a-cloud.md", "docs/docker.md", "skills/check/SKILL.md")]
 
 
 def checks_page() -> str:
@@ -27,7 +27,7 @@ def test_the_list_of_checks_is_current():
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)
 def test_every_command_in_the_documents_exists(page):
     known = set(_parser()._subparsers._group_actions[0].choices)
-    used = set(re.findall(r"^oortia ([a-z]+)|`oortia ([a-z]+)", page.read_text(encoding="utf-8"), re.M))
+    used = set(re.findall(r"^(?:docker \S.* )?oortia ((?!http)[a-z]+)|`(?:docker [^`]* )?oortia ([a-z]+)", page.read_text(encoding="utf-8"), re.M))
     assert {a or b for a, b in used} <= known
 
 

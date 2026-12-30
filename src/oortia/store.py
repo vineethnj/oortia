@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -30,7 +31,11 @@ CREATE TABLE IF NOT EXISTS dismissed(finding TEXT PRIMARY KEY, reason TEXT NOT N
 CREATE TABLE IF NOT EXISTS record(
   seq INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL,
   previous TEXT NOT NULL, hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS keys(name TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, made TEXT NOT NULL, used TEXT NOT NULL DEFAULT '');
 """
+
+#: How many finished checks of one account are kept.
+KEEP = 60
 
 #: A scan still "running" after this long belongs to a process that has gone away.
 STALE_SECONDS = 30 * 60
@@ -106,7 +111,20 @@ class Store:
                 "UPDATE scans SET status=?, error=?, report=? WHERE id=?",
                 (status, clean(redact(error), 600), json.dumps(report) if report else None, id),
             )
+            db.execute(
+                "DELETE FROM scans WHERE target=(SELECT target FROM scans WHERE id=?1) AND status<>'running' AND id NOT IN "
+                "(SELECT id FROM scans WHERE target=(SELECT target FROM scans WHERE id=?1) ORDER BY started DESC, rowid DESC LIMIT ?2)",
+                (id, KEEP),
+            )
         self.log(f"check {status}", {"scan": id, "problems": len(report["findings"]) if report else None})
+
+    def last_scan(self, target: str) -> dict[str, Any] | None:
+        """When this was last checked, and how that went. Without the report."""
+        what = "id, status, started, error, json_array_length(report, '$.findings') AS problems"
+        sql = f"SELECT {what} FROM scans WHERE target=? ORDER BY started DESC, rowid DESC LIMIT 1"  # noqa: S608 - fixed text
+        with self._open() as db:
+            row = db.execute(sql, (target,)).fetchone()
+        return dict(row) if row else None
 
     def scan(self, id: str | None = None) -> dict[str, Any] | None:
         """One scan, or the newest."""
@@ -122,6 +140,34 @@ class Store:
         if found["status"] == "running" and time.time() - found["started"] > STALE_SECONDS:
             found["status"], found["error"] = "failed", "The check was interrupted. Start it again."
         return found
+
+    # Keys of a team that shares one address. Only fingerprints are stored.
+
+    def add_key(self, name: str) -> str:
+        key = "oortia_" + secrets.token_urlsafe(32)
+        with self._open() as db:
+            db.execute("INSERT OR REPLACE INTO keys(name, hash, made) VALUES(?,?,?)", (name, hashlib.sha256(key.encode()).hexdigest(), now()))
+        self.log("key made", {"for": name})
+        return key
+
+    def remove_key(self, name: str) -> bool:
+        with self._open() as db:
+            gone = db.execute("DELETE FROM keys WHERE name=?", (name,)).rowcount > 0
+        if gone:
+            self.log("key removed", {"for": name})
+        return gone
+
+    def keys(self) -> list[dict[str, Any]]:
+        with self._open() as db:
+            return [dict(r) for r in db.execute("SELECT name, made, used FROM keys ORDER BY name")]
+
+    def key_owner(self, key: str) -> str:
+        """Whose key this is, or nothing. The key is long and random, so its fingerprint can be looked up directly."""
+        with self._open() as db:
+            row = db.execute("SELECT name, used FROM keys WHERE hash=?", (hashlib.sha256(key.encode()).hexdigest(),)).fetchone()
+            if row and row["used"] != (today := now()[:10]):
+                db.execute("UPDATE keys SET used=? WHERE name=?", (today, row["name"]))
+        return row["name"] if row else ""
 
     # Dismissed findings
 
