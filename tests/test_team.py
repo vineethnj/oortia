@@ -126,12 +126,14 @@ def test_times():
             team.seconds(wrong)
 
 
-def test_the_timer_checks_what_is_due_and_survives_a_failure(engine, monkeypatch):
+@pytest.mark.parametrize("slow", [0, 0.5], ids=["fast", "slow computer"])
+def test_the_timer_checks_what_is_due_and_survives_a_failure(engine, monkeypatch, slow):
     for id in ("aws", "google:a", "google:b"):
         engine.store.confirm(id, id.split(":")[0], id, "x")
     looked, stop = [], threading.Event()
 
     def check(target):
+        time.sleep(slow)
         looked.append(target)
         engine.store.start_scan(target, target)
         engine.store.finish_scan(target, None, "refused") if target == "aws" else engine.store.finish_scan(target, {"findings": []})
@@ -141,9 +143,12 @@ def test_the_timer_checks_what_is_due_and_survives_a_failure(engine, monkeypatch
     monkeypatch.setattr(engine, "check", check)
     timer = threading.Thread(target=team.keep_checking, args=(engine, 3600, stop, 0.02))
     timer.start()
-    time.sleep(0.6)
+    end = time.time() + 30
+    while (len(looked) < 3 or team.due(engine, 3600)) and time.time() < end:
+        time.sleep(0.02)
+    time.sleep(0.3)  # time enough to look again many times
     stop.set()
-    timer.join(5)
+    timer.join(10)
     assert not timer.is_alive() and looked == ["aws", "google:a", "google:b"], "each one once, and a failure does not repeat all the time"
     assert not team.due(engine, 3600)
     assert team.due(engine, 3600, lambda: time.time() + 3601) == ["aws", "google:a", "google:b"]
