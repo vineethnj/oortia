@@ -18,8 +18,8 @@ SERVER = ["uv", "run", "--frozen", "--no-dev", "--quiet", "python", str(Path("pl
 #: The real server must not see it: after this question, it no longer accepts that greeting. The others are things OORTIA does not have.
 UNKNOWN = ("server/discover", "resources/list", "resources/templates/list", "prompts/list")
 FAILED = (
-    "OORTIA could not prepare its tools. They need the internet once, the first time. The guard still works. "
-    "To see why, run in {}: uv sync --frozen --no-dev"
+    "OORTIA's tools are not running. The first time, they need the internet. Restart the agent to try again. The guard still works. "
+    "If it happens again, this shows why, in {}: uv sync --frozen --no-dev"
 )
 
 

@@ -22,7 +22,7 @@
     "openWorldHint": true,
     "readOnlyHint": true
    },
-   "description": "Start a read-only check of a cloud account, a Linux server at any company, or a repository.\n\n        Returns a scan_id at once; ask get_findings for the result.",
+   "description": "Start a read-only check of a cloud account, a Linux server at any company, or a repository.\n\nReturns a scan_id at once; ask get_findings for the result.",
    "inputSchema": {
     "properties": {
      "target": {

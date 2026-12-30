@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
+from inspect import cleandoc
 from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
@@ -28,7 +29,11 @@ def build(engine: Oortia | None = None, shared: bool = False) -> MCPServer:
     engine = engine or Oortia()
     server = MCPServer("oortia", title="OORTIA cloud engineer", version=__version__, instructions=INSTRUCTIONS)
 
-    @server.tool(title="List connections", annotations=READS_LOCAL)
+    def tool(title: str, annotations: ToolAnnotations):
+        # Python 3.13 trims these texts and older versions do not. An agent should read the same everywhere.
+        return lambda work: server.tool(title=title, description=cleandoc(work.__doc__), annotations=annotations)(work)
+
+    @tool(title="List connections", annotations=READS_LOCAL)
     def list_connections() -> dict[str, Any]:
         """Show which clouds and repositories a person has connected, and how to connect more."""
         connected = []
@@ -55,7 +60,7 @@ def build(engine: Oortia | None = None, shared: bool = False) -> MCPServer:
             "note": "OORTIA uses the login already on this computer. Never ask for a password or key in the chat.",
         })  # fmt: skip
 
-    @server.tool(title="Check a cloud", annotations=READS_CLOUD)
+    @tool(title="Check a cloud", annotations=READS_CLOUD)
     def check(
         target: Annotated[str, Field(description=f"Leave out if only one thing is connected. {HELP}")] = "",
         areas: Annotated[list[Area] | None, Field(description="Leave out to check all eight areas.")] = None,
@@ -70,7 +75,7 @@ def build(engine: Oortia | None = None, shared: bool = False) -> MCPServer:
             raise ToolError(here(str(error))) from None
         return {"scan_id": id, "status": "running", "next": f'Call get_findings with scan_id "{id}".'}
 
-    @server.tool(title="Get findings", annotations=READS_LOCAL)
+    @tool(title="Get findings", annotations=READS_LOCAL)
     def get_findings(
         scan_id: Annotated[str | None, Field(description="From check. Leave out for the newest check.")] = None,
         limit: Annotated[int, Field(ge=1, le=50, description="How many kinds of problem to return, worst first.")] = 5,
@@ -94,7 +99,7 @@ def build(engine: Oortia | None = None, shared: bool = False) -> MCPServer:
             return {"finding": here({**found.__dict__}), "note": render.DATA_NOTE + " Commands are for a person to read and run."}
         return here(render.for_agents(report, engine.store.dismissed(), limit))
 
-    @server.tool(title="Review a cloud action", annotations=READS_LOCAL)
+    @tool(title="Review a cloud action", annotations=READS_LOCAL)
     def review_action(
         action: Annotated[str, Field(description="The exact shell command, or the name of an MCP tool.")],
         kind: Annotated[Literal["bash", "powershell", "mcp_tool"], Field(description="How the action would run.")] = "bash",
@@ -109,7 +114,7 @@ def build(engine: Oortia | None = None, shared: bool = False) -> MCPServer:
         engine.store.log("review", {"decision": decision.decision, "action": decision.action, "reason": decision.reason})
         return decision.to_dict()
 
-    @server.tool(title="List checks", annotations=READS_LOCAL)
+    @tool(title="List checks", annotations=READS_LOCAL)
     def list_checks() -> dict[str, Any]:
         """List everything OORTIA checks today, so you can say what it does not cover."""
         return {"checks": catalogue(), "not_covered_yet": NOT_COVERED}

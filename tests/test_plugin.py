@@ -102,12 +102,15 @@ def test_without_the_real_server_the_agent_hears_why(tmp_path):
 
 def ask_the_real_server(question, *args):
     """Stays on the line until the answer is there: a server drops its work when the agent hangs up."""
-    agent = subprocess.Popen([sys.executable, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=ROOT)
+    talk = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    agent = subprocess.Popen([sys.executable, *args], **talk, cwd=ROOT, env={**os.environ, "OORTIA_DEBUG": "1"})
     agent.stdin.write("".join(json.dumps(m) + "\n" for m in (GREETING, READY, question)).encode())
     agent.stdin.flush()
-    answer = [json.loads(agent.stdout.readline()) for _ in range(2)][1]
+    lines = [agent.stdout.readline() for _ in range(2)]
     agent.stdin.close()
-    assert agent.wait(20) == 0 and answer["id"] == question["id"]
+    assert agent.wait(20) == 0 and all(lines), (lines, agent.stderr.read().decode())
+    answer = json.loads(lines[1])
+    assert answer["id"] == question["id"]
     return answer["result"]
 
 
