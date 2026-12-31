@@ -761,7 +761,11 @@ _CLOUD_WORD = re.compile(r"(?<![\w-])(aws|gcloud|gsutil|az|kubectl|helm|terrafor
 CLOUD_WORDS = r"hosting|contabo|cntb|upctl|exo|civo|tccli|koyeb|coolify|server|instance|aws|gcloud|gsutil|azure?|kube|helm|terraform|tofu|pulumi|cloud|boto|railway|heroku|vercel|fly|supabase|ssh|sql|-az"
 _OWN_CHANGES = {"connect", "forget", "dismiss", "restore", "install", "uninstall"}
 #: The guard's own switch: agent settings that start it, and its stored decisions.
-_OWN_FILES = re.compile(r"\.(claude|codex|cursor)[\\/]+(settings|hooks|config|mcp)[\w.]*\.(json|toml)|[\\/]\.(claude|codex|cursor)[\\/]?$|\.oortia\b", re.I)
+_AGENT = r"\.(claude|codex|cursor|copilot)"
+_OWN_FILES = re.compile(
+    rf"{_AGENT}[\\/]+(settings|hooks|config|mcp)[\w.]*\.(json|toml)|[\\/]{_AGENT}[\\/]?$|{_AGENT}[\\/]+(installed-)?plugins([\\/]*$|\S{{0,200}}oortia)|\.oortia\b", re.I
+)
+_AGENTS = {"claude", "codex", "copilot", "agy", "devin", "hermes", "openclaw"}
 _WRITES = {"rm", "mv", "cp", "sed", "tee", "truncate", "ln", "dd", "del", "unlink", "chmod", "remove-item", "ri", "set-content", "out-file", "move-item",
            "copy-item", "clear-content", "add-content", "rename-item"}  # fmt: skip
 
@@ -898,8 +902,9 @@ def _review_one(command: Command, cwd: str | None, windows: bool, depth: int) ->
         return change("It changes OORTIA's own settings, which only a person may do.", "Ask the person to run it in their terminal.")
     if (name in _WRITES or any(">" in a for a in args)) and any(_OWN_FILES.search(a) for a in args):
         return change("It edits the settings that keep the guard on, or OORTIA's record.", "Ask the person to do it.")
-    if name in ("pip", "pip3", "pipx", "uv") and "uninstall" in args and "oortia" in args:
-        return change("It removes OORTIA, which only a person may do.", "Ask the person to run it in their terminal.")
+    gone = name in _AGENTS and {"plugin", "plugins"} & set(args) and {"uninstall", "remove", "rm", "disable"} & set(args) and any("oortia" in a for a in args)
+    if gone or name in ("pip", "pip3", "pipx", "uv") and "uninstall" in args and "oortia" in args:
+        return change("It removes OORTIA or switches it off, which only a person may do.", "Ask the person to run it in their terminal.")
     if name in RULES:
         if name == "ssh":
             return ssh(args, command.typed)

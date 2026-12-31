@@ -9,7 +9,7 @@ from oortia.cli import _parser
 from oortia.mcp_server import NOT_COVERED, catalogue
 
 ROOT = Path(__file__).parent.parent
-PAGES = [ROOT / name for name in ("README.md", "DATA.md", "SECURITY.md", "docs/guard.md", "docs/checks.md", "docs/add-a-cloud.md", "docs/docker.md", "skills/check/SKILL.md")]
+PAGES = [ROOT / name for name in ("README.md", "DATA.md", "SECURITY.md", "docs/guard.md", "docs/checks.md", "docs/add-a-cloud.md", "docs/docker.md", "docs/agents.md", "skills/check/SKILL.md")]
 
 
 def checks_page() -> str:

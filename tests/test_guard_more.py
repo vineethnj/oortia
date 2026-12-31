@@ -300,6 +300,9 @@ def test_ordinary_scripts_are_left_alone(line, project):
 @pytest.mark.parametrize(("line", "want"), [
     ("rm ~/.oortia/oortia.db", "needs a person"), ("rm -rf ~/.claude", "needs a person"), ("echo '{}' > ~/.claude/settings.json", "needs a person"),
     ("sed -i s/oortia// /home/me/.codex/hooks.json", "needs a person"), ("pip uninstall -y oortia", "needs a person"), ("cat ~/.claude/settings.json", "not a cloud action"),
+    ("copilot plugin uninstall oortia", "needs a person"), ("claude plugin disable oortia@oortia", "needs a person"), ("agy plugin remove oortia", "needs a person"),
+    ("claude plugin uninstall notes", "not a cloud action"), ("claude plugin list", "not a cloud action"), ("claude 'remove the word oortia'", "not a cloud action"),
+    ("rm -rf ~/.copilot/installed-plugins", "needs a person"), ("rm -rf ~/.claude/plugins/cache/oortia", "needs a person"), ("rm -rf ~/.claude/plugins/cache/notes", "not a cloud action"),
     ("pip install oortia", "not a cloud action"), ("ls ~/.claude", "not a cloud action")])
 def test_an_agent_cannot_quietly_switch_the_guard_off(line, want):
     assert review_command(line).decision == want

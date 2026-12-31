@@ -14,6 +14,8 @@ def ask(agent, line="", tool="Bash", **extra):
     event = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {"command": line}, "cwd": "."}
     if agent == "cursor":
         event = {"command": line, "cwd": "."}
+    if agent == "copilot":
+        event = {"toolName": "bash", "toolArgs": {"command": line}, "cwd": "."}
     return hooks.run(agent, json.dumps(event | extra))
 
 
@@ -48,6 +50,39 @@ def test_cursor():
         assert json.loads(ask("cursor", line)[1])["permission"] == "deny"
     call = {"tool_name": "delete_project", "tool_input": '{"id": "x"}', "mcp_server_name": "supabase", "command": "npx supabase-mcp"}
     assert json.loads(hooks.run("cursor", json.dumps(call))[1])["permission"] == "deny"
+
+
+def copilot(tool, given, names=("toolName", "toolArgs")):
+    code, out, _ = hooks.run("copilot", json.dumps(dict(zip(names, (tool, given), strict=True)) | {"cwd": "."}))
+    assert code == 0
+    return json.loads(out)["permissionDecision"] if out else ""
+
+
+def test_copilot():
+    assert ask("copilot", FREE) == ask("copilot", "npm test") == (0, "", "")  # silent, so Copilot's own rules still apply
+    for line, answer in ((ASK, "ask"), (STOP, "deny")):
+        assert copilot("bash", {"command": line}) == answer
+        assert copilot("bash", json.dumps({"command": line})) == answer  # some versions send the details as text
+        assert copilot("Bash", {"command": line}, ("tool_name", "tool_input")) == answer  # the names of Claude Code
+    assert set(json.loads(ask("copilot", STOP)[1])) == {"permissionDecision", "permissionDecisionReason"}
+
+
+def test_copilots_other_ways_to_run_a_command():
+    assert copilot("powershell", {"command": "Remove-EC2Instance -InstanceId i"}) == "ask"
+    assert copilot("run_in_terminal", {"command": ASK}) == "ask"
+    assert copilot("write_bash", {"shellId": "1", "input": f"{ASK}{{enter}}"}) == "ask"
+    assert copilot("supabase-delete_project", {"id": "x"}) == "ask"
+
+
+def test_copilots_harmless_tools_are_left_alone():
+    for tool, given in (("view", {"path": "a"}), ("create", {"path": "a.tf", "file_text": "terraform destroy"}), ("task", {"prompt": ASK}), ("report_intent", None),
+                        ("github-mcp-server-delete_file", {"path": "a"}), ("oortia-review_action", {"action": "terraform destroy"}), ("oortia-check", {"target": "aws"})):
+        assert copilot(tool, given) == "", tool
+
+
+@pytest.mark.parametrize("event", [{"name": "bash", "args": ASK}, {"toolName": "bash", "toolArgs": {"line": ASK}}, {"toolName": "bash", "toolArgs": "{" + ASK}])
+def test_a_new_shape_does_not_open_the_door(event):
+    assert hooks.run("copilot", json.dumps(event))[0] == 2
 
 
 @pytest.mark.parametrize("agent", hooks.AGENTS)

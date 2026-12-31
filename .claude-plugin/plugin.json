@@ -1,6 +1,6 @@
 {
   "name": "oortia",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Checks your cloud and explains problems in plain words, and reviews the commands your agent runs before they touch a cloud. It never changes anything.",
   "author": {
     "name": "Vineeth N",

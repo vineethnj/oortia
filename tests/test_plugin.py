@@ -1,7 +1,8 @@
-"""The plugin for Claude Code and Codex: the files agree with each other, and it starts with nothing but Python."""
+"""The plugins for Claude Code, Codex and the shared format: the files agree with each other, and it starts with nothing but Python."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -19,11 +20,49 @@ def load(name):
     return json.loads((ROOT / name).read_text(encoding="utf-8"))
 
 
-CLAUDE, CODEX = load(".claude-plugin/plugin.json"), load(".codex-plugin/plugin.json")
+CLAUDE, CODEX, SHARED = load(".claude-plugin/plugin.json"), load(".codex-plugin/plugin.json"), load("plugin.json")
 
 
 def test_every_version_is_the_same():
-    assert CLAUDE["version"] == CODEX["version"] == __version__
+    assert CLAUDE["version"] == CODEX["version"] == SHARED["version"] == __version__
+
+
+def test_the_shared_plugin_keeps_to_version_1_0_of_the_format():
+    """Version 1.1 has a guard of its own, but Codex, OpenHands, OpenClaw and Command Code refuse a plugin that says 1.1."""
+    tools = load("mcp.json")
+    assert SHARED["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+    assert tools["$schema"] == "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+    assert set(SHARED) <= {"$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"}
+    assert set(SHARED["author"]) <= {"name", "email", "url"} and set(tools) == {"$schema", "mcpServers"}
+    server = tools["mcpServers"]["oortia"]
+    assert set(server) == {"type", "command", "args", "env"} and server["type"] == "stdio"
+    assert [a.replace("PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT") for a in server["args"]] == CLAUDE["mcpServers"]["oortia"]["args"]
+    assert not (ROOT / "hooks.json").exists(), "Kiro refuses the whole plugin when this file lies beside version 1.0"
+    skills = [p.parent.name for p in ROOT.glob("skills/*/SKILL.md")]
+    assert skills and all(f"name: {s}\n" in (ROOT / "skills" / s / "SKILL.md").read_text(encoding="utf-8") for s in skills)
+
+
+def test_codex_keeps_its_guard_next_to_the_shared_plugin():
+    """New versions of Codex read plugin.json first, and then take the guard only from there."""
+    own = SHARED["extensions"]["com.openai"]
+    assert own == {"hooks": CODEX["hooks"], "interface": CODEX["interface"]} and (ROOT / own["hooks"]).is_file()
+    assert SHARED["name"] == CODEX["name"]
+
+
+def test_copilot_finds_its_guard():
+    hook = load("com.github.copilot/hooks/hooks.json")["hooks"]["preToolUse"][0]
+    assert "matcher" not in hook, "a tool with a new name must not slip past"
+    for line in (hook["bash"], hook["powershell"]):
+        assert "--no-project" in line and "--no-config" in line and "plugin/start.py hook copilot" in line
+
+
+def test_without_uv_copilot_hears_what_is_missing(tmp_path):
+    """Copilot refuses everything when the guard cannot start. Without this, it only says "hook errored"."""
+    hook = load("com.github.copilot/hooks/hooks.json")["hooks"]["preToolUse"][0]
+    shell = ["powershell", "-NoProfile", "-Command", hook["powershell"]] if os.name == "nt" else ["/bin/bash", "-c", hook["bash"]]
+    done = subprocess.run([shutil.which(shell[0]), *shell[1:]], input=b"{}", capture_output=True, timeout=60, env={**os.environ, "PATH": str(tmp_path)}, check=False)
+    answer = json.loads(done.stdout)
+    assert done.returncode == 0 and answer["permissionDecision"] == "deny" and "uv is missing" in answer["permissionDecisionReason"]
 
 
 def test_the_shops_offer_this_plugin():
@@ -58,6 +97,14 @@ def test_the_guard_needs_nothing_but_python(command, stopped):
     assert (b'"deny"' in done.stdout or b'"ask"' in done.stdout) == stopped
 
 
+@pytest.mark.parametrize("command, stopped", [("ls -la", False), ("hcloud server delete 5", True)])
+def test_copilots_guard_needs_nothing_but_python(command, stopped):
+    call = json.dumps({"toolName": "bash", "toolArgs": {"command": command}, "cwd": "/"}).encode()
+    done = start("-S", str(START), "hook", "copilot", stdin=call)
+    assert done.returncode == 0 and not done.stderr, done.stderr.decode()
+    assert bool(done.stdout.strip()) == stopped
+
+
 def test_its_own_tools_are_not_held_up():
     for name in ("mcp__oortia__check", "mcp__plugin_oortia_oortia__check"):
         assert review_tool(name, {"target": "aws"}).decision == review_tool("mcp__notes__read", {}).decision
@@ -70,11 +117,11 @@ LIST = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
 USE = {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "review_action", "arguments": {"action": "terraform destroy"}}}
 
 
-def talk(tmp_path, server: str, *messages):
+def talk(tmp_path, server: str, *messages, **env):
     """Run the starter with a stand-in for the real server."""
     (tmp_path / "server.py").write_text(server, encoding="utf-8")
     code = f"import sys; sys.path.insert(0, {str(START.parent)!r}); import start; sys.exit(start.tools([sys.executable, {str(tmp_path / 'server.py')!r}]))"
-    done = start("-S", "-c", code, stdin="".join(json.dumps(m) + "\n" for m in messages).encode())
+    done = start("-S", "-c", code, stdin="".join(json.dumps(m) + "\n" for m in messages).encode(), **env)
     return [json.loads(line) for line in done.stdout.splitlines()]
 
 
@@ -98,6 +145,16 @@ def test_without_the_real_server_the_agent_hears_why(tmp_path):
     answers = talk(tmp_path, "raise SystemExit(1)", GREETING, USE, {**USE, "id": 4})
     assert sorted(a["id"] for a in answers) == [1, 3, 4]
     assert all("internet" in a["error"]["message"] for a in answers[1:])
+
+
+def test_the_libraries_go_where_an_update_does_not_delete_them(tmp_path):
+    says = """import json, os, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("method") == "tools/call": print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": os.environ["UV_PROJECT_ENVIRONMENT"]}), flush=True)
+"""
+    assert talk(tmp_path, says, USE)[0]["result"] == ".venv"
+    assert talk(tmp_path, says, USE, PLUGIN_DATA=str(tmp_path))[0]["result"] == str(tmp_path / "venv")
 
 
 def ask_the_real_server(question, *args):

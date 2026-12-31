@@ -29,8 +29,10 @@ def tools(command: list[str] = SERVER) -> int:
     The first time, uv has to fetch the server's libraries. An agent gives up on a server that says nothing for 30 seconds.
     plugin/tools.json is the real server's own answer, and a test keeps it that way.
     """
-    # Codex compares the plugin's folder with the one a person trusted, and leaves out only a few names. ".venv" is one of them.
-    env = {**os.environ, "UV_PROJECT_ENVIRONMENT": ".venv"}
+    # Agents that know the shared plugin format give each plugin a folder that stays when the plugin is updated.
+    # Without it: Codex compares the plugin's folder with the one a person trusted, and leaves out only a few names. ".venv" is one of them.
+    kept = os.environ.get("PLUGIN_DATA")
+    env = {**os.environ, "UV_PROJECT_ENVIRONMENT": str(Path(kept, "venv")) if kept else ".venv"}
     server = subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     waiting: dict = {}  # questions the real server has not answered yet
     lock = threading.Lock()

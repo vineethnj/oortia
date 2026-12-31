@@ -1,6 +1,6 @@
 """OORTIA: an AI cloud engineer that looks, explains and guards. It never changes a cloud."""
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 INSTRUCTIONS = """OORTIA is an AI cloud engineer that looks, explains and guards. It never changes a cloud.
 To check a cloud: list_connections, then check, then get_findings with the scan_id until status is "done".

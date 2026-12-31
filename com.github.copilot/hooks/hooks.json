@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "if command -v uv >/dev/null 2>&1; then uv run --directory \"${PLUGIN_ROOT}\" --no-project --no-config --quiet --python \">=3.11\" plugin/start.py hook copilot; else echo '{\"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"OORTIA cannot start its guard, because the program uv is missing on this computer. Tell the person to install it from https://docs.astral.sh/uv and restart, or to remove the plugin with: copilot plugin uninstall oortia@oortia\"}'; fi",
+        "powershell": "if (Get-Command uv -ErrorAction SilentlyContinue) { uv run --directory \"${PLUGIN_ROOT}\" --no-project --no-config --quiet --python \">=3.11\" plugin/start.py hook copilot; exit $LASTEXITCODE } else { Write-Output '{\"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"OORTIA cannot start its guard, because the program uv is missing on this computer. Tell the person to install it from https://docs.astral.sh/uv and restart, or to remove the plugin with: copilot plugin uninstall oortia@oortia\"}' }",
+        "timeoutSec": 60
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "oortia": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${PLUGIN_ROOT}",
+        "--no-project",
+        "--no-config",
+        "--quiet",
+        "--python",
+        ">=3.11",
+        "plugin/start.py",
+        "tools"
+      ],
+      "env": {
+        "OORTIA_RUN": "uvx --from git+https://github.com/vineethnj/oortia oortia"
+      }
+    }
+  }
+}

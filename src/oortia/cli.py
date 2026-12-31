@@ -96,7 +96,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--remove", action="store_true", help="this key stops working at once")
     add("mcp", "Start the MCP server. AI agents run this, not people.")
     c = add("hook", "Used by AI agents to ask the guard.")
-    c.add_argument("agent", choices=("claude-code", "codex", "cursor"))
+    c.add_argument("agent", choices=("claude-code", "codex", "cursor", "copilot"))
     return p
 
 
