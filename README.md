@@ -122,7 +122,7 @@ oortia install antigravity
 oortia install kiro
 ```
 
-Each one shows what it will change and asks first. Add `--dry-run` to only look.
+Each one shows what it will change and asks first. Add `--dry-run` to only look. Antigravity and Kiro need OORTIA 0.4.0 or newer.
 
 **Another program?** Devin, Hermes and others can use the same plugin, but only the tools and not the guard. [How to connect each one](https://github.com/vineethnj/oortia/blob/main/docs/agents.md).
 
