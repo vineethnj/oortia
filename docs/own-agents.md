@@ -10,7 +10,7 @@ The examples for LangChain, Google ADK and n8n on this page were run with a pret
 First install OORTIA next to your agent, and connect a cloud:
 
 ```
-pip install git+https://github.com/vineethnj/oortia
+pip install oortia
 oortia connect google
 ```
 

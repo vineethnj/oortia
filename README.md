@@ -22,13 +22,13 @@ A missing company can be added with [one small file](https://github.com/vineethn
 The demo checks a made-up company. It needs no cloud account and no login. With [uv](https://docs.astral.sh/uv/) you can run it without installing anything:
 
 ```
-uvx --from git+https://github.com/vineethnj/oortia oortia demo
+uvx oortia demo
 ```
 
-To install it, you need Python 3.11 or newer. OORTIA is not on PyPI yet, so take it from here:
+To install it, you need Python 3.11 or newer:
 
 ```
-pip install git+https://github.com/vineethnj/oortia
+pip install oortia
 oortia demo
 ```
 
@@ -136,7 +136,7 @@ To see that the guard works, ask your agent to run `hcloud server delete test`. 
 
 | How you added OORTIA | Run this |
 |---|---|
-| Installed program | `pip install --upgrade git+https://github.com/vineethnj/oortia` |
+| Installed program | `pip install --upgrade oortia` |
 | Plugin in Claude Code | `claude plugin marketplace update oortia`, then `claude plugin update oortia@oortia` |
 | Plugin in Codex | `codex plugin marketplace upgrade oortia` |
 | Plugin in GitHub Copilot | `copilot plugin update oortia@oortia` |
