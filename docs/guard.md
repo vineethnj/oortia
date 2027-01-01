@@ -30,7 +30,7 @@ oortia guard "terraform destroy"
 
 Claude Code 2.1.295 and newer also stop the command when the guard cannot start at all, and so do the newest versions of Codex. Older versions let it through in that case.
 
-GitHub Copilot and Google Antigravity stop **every** action when the guard cannot start, for example when `uv` or OORTIA is missing, and say why. Kiro does the same on Linux and Mac. **On Windows, Kiro lets the command through when the guard cannot start at all.** If the guard takes longer than 60 seconds, Copilot and Antigravity let the command through, and Kiro may do so too.
+When the guard cannot start, for example because `uv` or OORTIA is missing, GitHub Copilot stops **every** action and says why. Google Antigravity does the same for every command and every tool of an MCP server, and so does Kiro on Linux and Mac. **On Windows, Kiro lets the command through when the guard cannot start at all.** If the guard takes longer than 60 seconds, Copilot and Antigravity let the command through, and Kiro may do so too.
 
 Antigravity can also ask you, but OORTIA does not use that: when its questions are switched off, Antigravity 1.6.7 ran the command without asking. So the guard refuses instead.
 

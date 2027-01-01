@@ -41,3 +41,29 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+  # Tells the official list of MCP servers (registry.modelcontextprotocol.io) about the new version. It sends only server.json.
+  # No password here either: the list trusts GitHub's word that this is the repository "vineethnj/oortia".
+  mcp-list:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait until PyPI shows the new version
+        run: |
+          for i in $(seq 30); do
+            curl -sf -o /dev/null "https://pypi.org/pypi/oortia/${GITHUB_REF_NAME#v}/json" && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Get the list's own program, and check that it is the expected file
+        run: |
+          curl -sfL -o publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.63/mcp-publisher_linux_amd64.tar.gz
+          echo "f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043  publisher.tar.gz" | sha256sum --check
+          tar xzf publisher.tar.gz mcp-publisher
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish

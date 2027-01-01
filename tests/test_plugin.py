@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from oortia import __version__
+from oortia.cli import _parser
 from oortia.guard import review_tool
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,11 +21,20 @@ def load(name):
     return json.loads((ROOT / name).read_text(encoding="utf-8"))
 
 
-CLAUDE, CODEX, SHARED = load(".claude-plugin/plugin.json"), load(".codex-plugin/plugin.json"), load("plugin.json")
+CLAUDE, CODEX, SHARED, LISTED = load(".claude-plugin/plugin.json"), load(".codex-plugin/plugin.json"), load("plugin.json"), load("server.json")
 
 
 def test_every_version_is_the_same():
     assert CLAUDE["version"] == CODEX["version"] == SHARED["version"] == __version__
+    assert LISTED["version"] == LISTED["packages"][0]["version"] == __version__
+
+
+def test_the_entry_for_the_official_mcp_list():
+    """The list takes the entry only when the page on PyPI, which is README.md, names it too."""
+    assert f"<!-- mcp-name: {LISTED['name']} -->" in (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    assert LISTED["name"] == "io.github.vineethnj/oortia" and len(LISTED["description"]) <= 100
+    package = LISTED["packages"][0]
+    assert _parser().parse_args([a["value"] for a in package["packageArguments"]]).command == "mcp"
 
 
 def test_the_shared_plugin_keeps_to_version_1_0_of_the_format():

@@ -38,7 +38,7 @@ These programs say that they read the same shared plugin format, [Agent Plugins]
 
 **Kiro's editor:** look for "oortia-guard" under **Agent Hooks**. If it is not there, copy the file `.kiro/hooks/oortia.json` from your home folder into the folder `.kiro/hooks` of your project. Keep that copy on your own computer, because it holds a path that only works there.
 
-**The shared plugin in Antigravity and Kiro** brings only the tools, not the guard. In Antigravity: `agy plugin install https://github.com/vineethnj/oortia`. In Kiro's Powers panel: **Add Custom Power**, then **Import power from a repository URL**. To add the guard to it: `oortia install antigravity --no-server` or `oortia install kiro --no-server`.
+**The shared plugin in Antigravity and Kiro** brings only the tools, not the guard. In Antigravity, where we tested it: `agy plugin install https://github.com/vineethnj/oortia`. In Kiro's Powers panel: **Add Custom Power**, then **Import power from a repository URL**. To add the guard to it: `oortia install antigravity --no-server` or `oortia install kiro --no-server`.
 
 To take either one away again: `oortia uninstall antigravity` or `oortia uninstall kiro`. Do this before you remove OORTIA itself.
 

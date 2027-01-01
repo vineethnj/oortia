@@ -48,7 +48,7 @@ dev = [
 path = "src/oortia/__init__.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "plugin", "skills", ".claude-plugin", ".codex-plugin", ".agents", "com.github.copilot", "plugin.json", "mcp.json", "Dockerfile", "README.md", "LICENSE", "SECURITY.md", "DATA.md"]
+include = ["src", "tests", "docs", "plugin", "skills", ".claude-plugin", ".codex-plugin", ".agents", "com.github.copilot", "plugin.json", "mcp.json", "server.json", "Dockerfile", "README.md", "LICENSE", "SECURITY.md", "DATA.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

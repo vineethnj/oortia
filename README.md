@@ -183,7 +183,7 @@ The plugin and the Docker version were tried on one Windows computer, with a pre
 | The plugin in Codex 0.125 | The tools answered. The guard did not run: that version is too old for it |
 | The plugin in GitHub Copilot 1.0.129, in the terminal | The tools answered, and the guard stopped every delete. Without uv, it stops everything and says why |
 | The plugin in VS Code 1.151.1, with Copilot and with the older "Local" mode | The tools answered. The guard asked on the screen before a delete, and refused to delete backups. "Local" ignored the guard at first, which is fixed in 0.3.1 |
-| The installed program in Google Antigravity 1.6.7, in the terminal | The tools answered, and the guard stopped every delete, also with Antigravity's own questions switched off |
+| The installed program in Google Antigravity 1.6.7, in the terminal | The tools answered, and the guard stopped every delete, also with Antigravity's own questions switched off. Without OORTIA's program, it stops every command and says why |
 | LangChain 1.7.1 and Google ADK 2.17.1, with the code from our guide | The tools answered, and the guard stopped every delete |
 | n8n 2.50.23, as a step and as a tool of its AI agent | The tools answered, and a wrong key was refused. There is no guard for n8n |
 | The Docker version, with Claude Code and Codex using its address | A wrong key was refused, checks ran on the timer, and keys and reports survived a restart |
@@ -229,3 +229,5 @@ docker build -t oortia . && python tests/container.py oortia
 The third compares OORTIA with the cloud companies' official descriptions, over the internet. The last one tests the Docker version.
 
 Found a security problem? See [SECURITY.md](https://github.com/vineethnj/oortia/blob/main/SECURITY.md). Licence: [Apache 2.0](https://github.com/vineethnj/oortia/blob/main/LICENSE).
+
+<!-- mcp-name: io.github.vineethnj/oortia -->
