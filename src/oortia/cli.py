@@ -81,7 +81,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--limit", type=int, default=30)
     for name, text in (("install", "Add OORTIA to an AI agent."), ("uninstall", "Remove OORTIA from AI agents, and its stored data.")):
         c = add(name, text)
-        c.add_argument("agent", nargs="?" if name == "uninstall" else None, choices=("claude-code", "codex", "cursor"))
+        c.add_argument("agent", nargs="?" if name == "uninstall" else None, choices=("claude-code", "codex", "cursor", "antigravity", "kiro"))
         c.add_argument("--dry-run", action="store_true", help="show what would change, and stop")
         c.add_argument("--yes", action="store_true", help="do not ask")
         if name == "install":
@@ -96,7 +96,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--remove", action="store_true", help="this key stops working at once")
     add("mcp", "Start the MCP server. AI agents run this, not people.")
     c = add("hook", "Used by AI agents to ask the guard.")
-    c.add_argument("agent", choices=("claude-code", "codex", "cursor", "copilot"))
+    c.add_argument("agent", choices=("claude-code", "codex", "cursor", "copilot", "antigravity", "kiro"))
     return p
 
 

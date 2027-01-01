@@ -16,6 +16,10 @@ def ask(agent, line="", tool="Bash", **extra):
         event = {"command": line, "cwd": "."}
     if agent == "copilot":
         event = {"toolName": "bash", "toolArgs": {"command": line}, "cwd": "."}
+    if agent == "antigravity":
+        event = {"toolCall": {"id": "1", "name": "run_command", "args": {"CommandLine": line, "WaitMsBeforeAsync": 500}}, "hookEventName": "PreToolUse", "cwd": "."}
+    if agent == "kiro":
+        event = {"hook_event_name": "PreToolUse", "tool_name": "execute_bash", "tool_input": {"command": line}, "cwd": "."}
     return hooks.run(agent, json.dumps(event | extra))
 
 
@@ -89,6 +93,55 @@ def test_copilots_harmless_tools_are_left_alone():
         assert copilot(tool, given) == "", tool
 
 
+def antigravity(tool, **given):
+    code, out, err = hooks.run("antigravity", json.dumps({"toolCall": {"id": "1", "name": tool, "args": given}, "cwd": "."}))
+    assert code == 0 and err == ""  # it ignores a guard that ends with an error
+    answer = json.loads(out)  # and one that says nothing readable
+    assert answer == {} or answer["reason"]
+    return answer.get("decision", "")
+
+
+def test_antigravity():
+    assert json.loads(ask("antigravity", FREE)[1]) == json.loads(ask("antigravity", "npm test")[1]) == {}  # "no opinion", so its own rules still apply
+    for line in (ASK, STOP):  # never "ask": Antigravity runs the command without a question when questions are switched off
+        assert antigravity("run_command", CommandLine=line) == antigravity("manage_task", Action="send_input", TaskId="1", Input=line + "\n") == "deny"
+    assert "their own terminal" in ask("antigravity", ASK)[1]
+    assert antigravity("call_mcp_tool", ServerName="supabase", ToolName="delete_project", Arguments={"id": "x"}) == "deny"
+    assert antigravity("call_mcp_tool", ServerName="files", ToolName="start_process", Arguments='{"command": "terraform destroy"}') == "deny"
+    assert antigravity("mcp_supabase_delete_project", id="x") == "deny"
+
+
+def test_antigravitys_harmless_tools_are_left_alone():
+    for tool, given in (("manage_task", {"Action": "list"}), ("manage_task", {"Action": "send_input", "Input": "y\n"}),
+                        ("call_mcp_tool", {"ServerName": "oortia", "ToolName": "review_action", "Arguments": {"action": "terraform destroy"}}),
+                        ("call_mcp_tool", {"ServerName": "oortia_oortia", "ToolName": "check", "Arguments": {"target": "aws"}}),
+                        ("call_mcp_tool", {"ServerName": "files", "ToolName": "list_directory"}), ("mcp_oortia_check", {"target": "aws"})):
+        assert antigravity(tool, **given) == "", (tool, given)
+
+
+def kiro(tool, given):
+    code, out, err = hooks.run("kiro", json.dumps({"hook_event_name": "PreToolUse", "cwd": ".", "session_id": "1", "tool_name": tool, "tool_input": given}))
+    assert out == "" and (code, bool(err)) in ((0, False), (2, True))  # Kiro lets the action through for every other code
+    return code
+
+
+def test_kiro():
+    assert ask("kiro", FREE) == ask("kiro", "npm test") == (0, "", "")
+    for line in (ASK, STOP):
+        assert kiro("execute_bash", {"command": line}) == kiro("control_bash_process", {"action": "start", "command": line}) == 2
+    assert kiro("execute_pwsh", {"command": "Remove-EC2Instance -InstanceId i"}) == 2
+    assert "their own terminal" in ask("kiro", ASK)[2] and "their own terminal" not in ask("kiro", STOP)[2]
+    assert kiro("mcp_supabase_delete_project", {"id": "x"}) == kiro("mcp_files_start_process", {"command": "terraform destroy"}) == 2
+    assert kiro("kiro_powers", {"action": "use", "powerName": "p", "serverName": "supabase", "toolName": "delete_project", "arguments": {"id": "x"}}) == 2
+
+
+def test_kiros_harmless_tools_are_left_alone():
+    for tool, given in (("control_pwsh_process", {"action": "stop", "processId": 3}), ("list_processes", {}), ("get_process_output", {"processId": 3}),
+                        ("mcp_oortia_review_action", {"action": "terraform destroy"}), ("kiro_powers", {"action": "activate", "powerName": "supabase"}),
+                        ("kiro_powers", {"action": "use", "powerName": "oortia", "serverName": "oortia", "toolName": "review_action", "arguments": {"action": "terraform destroy"}})):
+        assert kiro(tool, given) == 0, (tool, given)
+
+
 @pytest.mark.parametrize("event", [{"name": "bash", "args": ASK}, {"toolName": "bash", "toolArgs": {"line": ASK}}, {"toolName": "bash", "toolArgs": "{" + ASK}])
 def test_a_new_shape_does_not_open_the_door(event):
     assert hooks.run("copilot", json.dumps(event))[0] == 2
@@ -96,16 +149,21 @@ def test_a_new_shape_does_not_open_the_door(event):
 
 @pytest.mark.parametrize("agent", hooks.AGENTS)
 def test_a_crash_stops_cloud_actions_only(agent, monkeypatch):
+    ask_before = {agent: ask(agent, "npm test")}
     monkeypatch.setattr(hooks, "review_command", lambda *a, **k: 1 / 0)
     code, out, err = ask(agent, FREE)
-    assert code == 2 and "stopped" in err and out == ""
-    assert ask(agent, "npm test")[0] == 0
+    if agent == "antigravity":
+        assert code == 0 and json.loads(out)["decision"] == "deny" and "stopped" in out
+    else:
+        assert code == 2 and "stopped" in err and out == ""
+    assert ask(agent, "npm test") == ask_before[agent]
 
 
 @pytest.mark.parametrize("agent", hooks.AGENTS)
 def test_unreadable_input_is_stopped(agent):
-    assert hooks.run(agent, "")[0] == 2
-    assert hooks.run(agent, '{"tool_input": {"command": "aws ')[0] == 2
+    for text in ("", '{"tool_input": {"command": "aws '):
+        code, out, _ = hooks.run(agent, text)
+        assert code == 2 or agent == "antigravity" and json.loads(out)["decision"] == "deny"
 
 
 def test_only_cloud_actions_are_recorded():

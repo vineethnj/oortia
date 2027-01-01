@@ -15,6 +15,7 @@ For every program here you first need [uv](https://docs.astral.sh/uv/getting-sta
 | Codex | Yes | Yes, after you trust it | [Plugin or installed program](../README.md#add-it-to-your-ai-agent) |
 | GitHub Copilot in the terminal | Yes | Yes | [Plugin](../README.md#add-it-to-your-ai-agent) |
 | VS Code with Copilot | Yes | Yes | Run **Chat: Install Plugin From Source** and enter `https://github.com/vineethnj/oortia` |
+| Google Antigravity in the terminal | Yes | Yes | `oortia install antigravity`, with the installed program |
 | LangChain, Google ADK | Yes | Yes, with a few lines of code | [For agents you build yourself](own-agents.md) |
 | n8n | Yes | No | [With a web address](own-agents.md#n8n) |
 
@@ -27,12 +28,19 @@ These programs say that they read the same shared plugin format, [Agent Plugins]
 | Program | Tools | Guard | How to add it |
 |---|---|---|---|
 | Cursor | Yes | Yes | `oortia install cursor`, with the installed program |
-| Google Antigravity | Yes | No | `agy plugin install https://github.com/vineethnj/oortia` |
-| Kiro | Yes | No | In the Powers panel: **Add Custom Power**, then **Import power from a repository URL** |
+| The Antigravity app and editor | Yes | Yes | `oortia install antigravity`, with the installed program. They read the same settings as Antigravity in the terminal |
+| Kiro in the terminal, version 3 or newer | Yes | Yes | `oortia install kiro`, with the installed program |
+| Kiro's editor | Yes | Yes, see below | `oortia install kiro`, with the installed program |
 | Devin in the terminal | Yes | No | `devin plugins install vineethnj/oortia` |
 | Hermes Agent | Yes | No | `hermes plugins install vineethnj/oortia --no-enable`, then `hermes plugins enable oortia` |
 | OpenHands, OpenClaw | Yes | No | Add this repository as a plugin, as their guides describe |
 | NanoClaw, Command Code | Yes | No | Download this repository and add the folder |
+
+**Kiro's editor:** look for "oortia-guard" under **Agent Hooks**. If it is not there, copy the file `.kiro/hooks/oortia.json` from your home folder into the folder `.kiro/hooks` of your project. Keep that copy on your own computer, because it holds a path that only works there.
+
+**The shared plugin in Antigravity and Kiro** brings only the tools, not the guard. In Antigravity: `agy plugin install https://github.com/vineethnj/oortia`. In Kiro's Powers panel: **Add Custom Power**, then **Import power from a repository URL**. To add the guard to it: `oortia install antigravity --no-server` or `oortia install kiro --no-server`.
+
+To take either one away again: `oortia uninstall antigravity` or `oortia uninstall kiro`. Do this before you remove OORTIA itself.
 
 ## Any other agent
 

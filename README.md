@@ -5,7 +5,7 @@ An open-source AI cloud engineer. You, or any AI agent you use, can call it.
 It does two jobs:
 
 1. **It checks your cloud.** It looks for security holes, missing backups, wasted money and things about to break. It explains each problem in plain words, with proof and a fix.
-2. **It guards your cloud.** Before Claude Code, Codex, GitHub Copilot or Cursor runs a command, OORTIA reviews it. Reading is free. Changes need a person. A short list, such as deleting backups, is always refused.
+2. **It guards your cloud.** Before Claude Code, Codex, GitHub Copilot, Google Antigravity or Cursor runs a command, OORTIA reviews it. Reading is free. Changes need a person. A short list, such as deleting backups, is always refused.
 
 OORTIA never changes your cloud. It cannot deploy or fix things yet.
 
@@ -112,17 +112,19 @@ copilot plugin install oortia@oortia
 
 In Codex, then open `/plugins` and install OORTIA. In VS Code, run **Chat: Install Plugin From Source** and enter `https://github.com/vineethnj/oortia`. The first start fetches what the tools need, so give it a minute.
 
-**With the installed program,** for Claude Code, Codex and Cursor:
+**With the installed program,** for Claude Code, Codex, Cursor, Google Antigravity and Kiro:
 
 ```
 oortia install claude-code
 oortia install codex
 oortia install cursor
+oortia install antigravity
+oortia install kiro
 ```
 
 Each one shows what it will change and asks first. Add `--dry-run` to only look.
 
-**Another program?** Google Antigravity, Kiro, Devin, Hermes and others can use the same plugin, but only the tools and not the guard. [How to connect each one](https://github.com/vineethnj/oortia/blob/main/docs/agents.md).
+**Another program?** Devin, Hermes and others can use the same plugin, but only the tools and not the guard. [How to connect each one](https://github.com/vineethnj/oortia/blob/main/docs/agents.md).
 
 **Your own agent?** With LangChain, Google ADK or n8n, or in plain Python: [how to add the tools and the guard](https://github.com/vineethnj/oortia/blob/main/docs/own-agents.md).
 
@@ -181,6 +183,7 @@ The plugin and the Docker version were tried on one Windows computer, with a pre
 | The plugin in Codex 0.125 | The tools answered. The guard did not run: that version is too old for it |
 | The plugin in GitHub Copilot 1.0.129, in the terminal | The tools answered, and the guard stopped every delete. Without uv, it stops everything and says why |
 | The plugin in VS Code 1.151.1, with Copilot and with the older "Local" mode | The tools answered. The guard asked on the screen before a delete, and refused to delete backups. "Local" ignored the guard at first, which is fixed in 0.3.1 |
+| The installed program in Google Antigravity 1.6.7, in the terminal | The tools answered, and the guard stopped every delete, also with Antigravity's own questions switched off |
 | LangChain 1.7.1 and Google ADK 2.17.1, with the code from our guide | The tools answered, and the guard stopped every delete |
 | n8n 2.50.23, as a step and as a tool of its AI agent | The tools answered, and a wrong key was refused. There is no guard for n8n |
 | The Docker version, with Claude Code and Codex using its address | A wrong key was refused, checks ran on the timer, and keys and reports survived a restart |
@@ -194,7 +197,7 @@ The guard was tested with commands written by another AI that had not seen how i
 
 All of these misses are fixed now, but other gaps will exist.
 
-What has not been tested: the plugin in [the other programs](https://github.com/vineethnj/oortia/blob/main/docs/agents.md) that read the same format. The Linux servers ran on the author's own computer and were not rented from a hosting company. **One small Google Cloud project is the only real cloud account so far.** AWS, Azure, DigitalOcean, Hetzner, Hostinger and OVHcloud were tested on pretend accounts only. These follow each company's official description, but a real account can still surprise OORTIA. GitHub runs all tests on Linux, Mac and Windows, and they pass there. Checks of real accounts and servers have only been started from a Windows computer so far.
+What has not been tested: the guard in Kiro and Cursor, and the plugin in [the other programs](https://github.com/vineethnj/oortia/blob/main/docs/agents.md) that read the same format. The Linux servers ran on the author's own computer and were not rented from a hosting company. **One small Google Cloud project is the only real cloud account so far.** AWS, Azure, DigitalOcean, Hetzner, Hostinger and OVHcloud were tested on pretend accounts only. These follow each company's official description, but a real account can still surprise OORTIA. GitHub runs all tests on Linux, Mac and Windows, and they pass there. Checks of real accounts and servers have only been started from a Windows computer so far.
 
 ## What it cannot do
 

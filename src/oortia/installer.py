@@ -1,4 +1,4 @@
-"""Adds OORTIA to Claude Code, Codex and Cursor, and removes it again.
+"""Adds OORTIA to Claude Code, Codex, Cursor, Google Antigravity and Kiro, and removes it again.
 
 It shows every change first, keeps a copy of each file it edits, and leaves other people's
 settings in the same file alone.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,10 @@ from typing import Any
 
 from .here import source, temporary
 
-AGENTS = {"claude-code": "Claude Code", "codex": "Codex", "cursor": "Cursor"}
+AGENTS = {"claude-code": "Claude Code", "codex": "Codex", "cursor": "Cursor", "antigravity": "Google Antigravity", "kiro": "Kiro"}
+#: These keep their MCP servers in a JSON file. The other two have a command that adds one.
+SERVER_FILES = {"cursor": "mcp.json", "antigravity": "mcp_config.json", "kiro": "settings/mcp.json"}
+NO_START = "OORTIA cannot start its guard, so this action was stopped. Tell the person to install OORTIA again, or to delete "
 
 
 class InstallError(Exception):
@@ -40,12 +44,24 @@ def program() -> list[str]:
     return [found.replace("\\", "/")] if found else [sys.executable.replace("\\", "/"), "-m", "oortia"]
 
 
+def _short(path: str) -> str:
+    """Windows has a second name without spaces for most paths. Kiro and Antigravity do not say how they read quotes there."""
+    if os.name != "nt" or " " not in path:
+        return path
+    import ctypes
+
+    room = ctypes.create_unicode_buffer(1024)
+    return room.value.replace("\\", "/") if ctypes.windll.kernel32.GetShortPathNameW(path, room, 1024) else path  # type: ignore[attr-defined,unused-ignore]
+
+
 def _line(argv: list[str]) -> str:
     return " ".join(f'"{a}"' if " " in a else a for a in argv)
 
 
 def _folder(agent: str) -> Path:
-    variable, name = {"claude-code": ("CLAUDE_CONFIG_DIR", ".claude"), "codex": ("CODEX_HOME", ".codex"), "cursor": ("", ".cursor")}[agent]
+    places = {"claude-code": ("CLAUDE_CONFIG_DIR", ".claude"), "codex": ("CODEX_HOME", ".codex"), "cursor": ("", ".cursor"),
+              "antigravity": ("", ".gemini/config"), "kiro": ("", ".kiro")}
+    variable, name = places[agent]
     return Path(os.environ.get(variable) or Path.home() / name) if variable else Path.home() / name
 
 
@@ -100,10 +116,34 @@ def _without_ours(events: dict[str, Any]) -> dict[str, Any]:
 
 
 def _hook_file(agent: str) -> Path:
-    return _folder(agent) / ("settings.json" if agent == "claude-code" else "hooks.json")
+    return _folder(agent) / {"claude-code": "settings.json", "kiro": "hooks/oortia.json"}.get(agent, "hooks.json")
+
+
+def _antigravity_hook() -> dict[str, Any]:
+    """Antigravity lets the action through when a guard ends with an error, so the line itself says "deny" if OORTIA is gone."""
+    line = _line([_short(part) for part in program()] + ["hook", "antigravity"])
+    answer = json.dumps({"decision": "deny", "reason": f"{NO_START}oortia-guard from ~/.gemini/config/hooks.json"})
+    line += f" || echo {answer}" if os.name == "nt" else f" || echo {shlex.quote(answer)}"
+    matcher = "^(run_command|manage_task|call_mcp_tool|mcp_.*)$"
+    return {"PreToolUse": [{"matcher": matcher, "hooks": [{"type": "command", "command": line, "timeout": 60}]}]}
+
+
+def _kiro_hooks() -> dict[str, Any]:
+    line = _line([_short(part) for part in program()] + ["hook", "kiro"])
+    if os.name != "nt":  # Kiro lets the action through for every error but 2. On Windows it does not say which shell reads this line.
+        line += f" || {{ [ $? = 2 ] || echo {shlex.quote(NO_START + '~/.kiro/hooks/oortia.json')} >&2; exit 2; }}"
+    return {"version": "v1", "hooks": [
+        {"name": f"oortia-guard-{name}", "description": "Reviews commands before they touch a cloud", "trigger": "PreToolUse", "matcher": matcher,
+         "timeout": 60, "action": {"type": "command", "command": line}}
+        for name, matcher in (("commands", "shell"), ("tools", "@mcp"), ("powers", "@powers"))
+    ]}
 
 
 def _with_hook(agent: str, data: dict[str, Any]) -> dict[str, Any]:
+    if agent == "antigravity":
+        return {**data, "oortia-guard": _antigravity_hook()}
+    if agent == "kiro":  # this file holds nothing but OORTIA's guard
+        return _kiro_hooks()
     argv = [*program(), "hook", agent]
     events = _without_ours(data.get("hooks") or {})
     if agent == "cursor":
@@ -134,8 +174,8 @@ def install_steps(agent: str, guard: bool = True, server: bool = True) -> list[S
     if temporary():
         raise InstallError(f"uvx runs OORTIA from a temporary place, so an agent could not find it later. Install it first: uv tool install {source()}")
     steps = []
-    if server and agent == "cursor":
-        path = _folder(agent) / "mcp.json"
+    if server and agent in SERVER_FILES:
+        path = _folder(agent) / SERVER_FILES[agent]
         data = _load(path)
         first, *rest = program()
         data = {**data, "mcpServers": {**(data.get("mcpServers") or {}), "oortia": {"command": first, "args": [*rest, "mcp"]}}}
@@ -167,16 +207,22 @@ def uninstall_steps(agent: str) -> list[Step]:
     steps = []
     file = _hook_file(agent)
     data = _load(file)
-    before = data.get("hooks")
+    if agent == "kiro" and data:
+        copy = file.with_name(file.name + ".before-oortia")  # only an older guard of ours
+        steps.append(Step(f"Delete the guard's file {file}", lambda: (file.unlink(), copy.unlink(missing_ok=True)) and None))
+    if agent == "antigravity" and "oortia-guard" in data:
+        rest = {name: hook for name, hook in data.items() if name != "oortia-guard"}
+        steps.append(Step(f"Remove the guard from {file}", lambda: _save(file, rest)))
+    before = data.get("hooks") if agent not in ("antigravity", "kiro") else None
     if isinstance(before, dict) and (after := _without_ours(before)) != before:
         fresh = {**data, "hooks": after} if after or agent == "cursor" else {k: v for k, v in data.items() if k != "hooks"}
         steps.append(Step(f"Remove the guard from {file}", lambda: _save(file, fresh)))
-    if agent == "cursor":
-        path = _folder(agent) / "mcp.json"
+    if agent in SERVER_FILES:
+        path = _folder(agent) / SERVER_FILES[agent]
         servers = _load(path)
         if "oortia" in (servers.get("mcpServers") or {}):
-            rest = {**servers, "mcpServers": {k: v for k, v in servers["mcpServers"].items() if k != "oortia"}}
-            steps.append(Step(f"Remove the OORTIA server from {path}", lambda: _save(path, rest)))
+            others = {**servers, "mcpServers": {k: v for k, v in servers["mcpServers"].items() if k != "oortia"}}
+            steps.append(Step(f"Remove the OORTIA server from {path}", lambda: _save(path, others)))
     elif cli := _cli(agent):
         scope = ["--scope", "user"] if agent == "claude-code" else []
         if _run([cli, "mcp", "get", "oortia"]).returncode == 0:
@@ -189,4 +235,7 @@ AFTER = {
     "claude-code": "Restart Claude Code. Commands that need a person will show a question first.",
     "codex": "Open Codex, type /hooks and trust the OORTIA hook. Until you do, Codex skips it and the guard is OFF.",
     "cursor": "Restart Cursor. Commands that need a person are stopped, and you run them yourself.",
+    "antigravity": "Restart Antigravity. Commands that need a person are stopped, and you run them yourself.",
+    "kiro": "Restart Kiro. Commands that need a person are stopped, and you run them yourself. The guard needs version 3 of the Kiro CLI. "
+    "If Kiro's editor does not show the guard under Agent Hooks, copy the guard's file into the folder .kiro/hooks of your project.",
 }

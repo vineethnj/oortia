@@ -303,6 +303,10 @@ def test_ordinary_scripts_are_left_alone(line, project):
     ("copilot plugin uninstall oortia", "needs a person"), ("claude plugin disable oortia@oortia", "needs a person"), ("agy plugin remove oortia", "needs a person"),
     ("claude plugin uninstall notes", "not a cloud action"), ("claude plugin list", "not a cloud action"), ("claude 'remove the word oortia'", "not a cloud action"),
     ("rm -rf ~/.copilot/installed-plugins", "needs a person"), ("rm -rf ~/.claude/plugins/cache/oortia", "needs a person"), ("rm -rf ~/.claude/plugins/cache/notes", "not a cloud action"),
-    ("pip install oortia", "not a cloud action"), ("ls ~/.claude", "not a cloud action")])
+    ("rm ~/.gemini/config/hooks.json", "needs a person"), ("echo '{}' > ~/.gemini/config/hooks.json", "needs a person"), ("rm -rf ~/.gemini/config", "needs a person"),
+    ("rm -rf ~/.gemini/config/plugins/oortia", "needs a person"), ("rm ~/.kiro/hooks/oortia.json", "needs a person"), ("rm ~/.kiro/hooks/*.json", "needs a person"),
+    ("mv /home/me/.kiro/hooks /tmp/x", "needs a person"), ("rm -rf ~/.kiro", "needs a person"), ("kiro-cli mcp remove --name oortia", "needs a person"),
+    ("rm ~/.kiro/hooks/lint.json", "not a cloud action"), ("rm -rf ~/.gemini/tmp", "not a cloud action"), ("cat ~/.gemini/config/hooks.json", "not a cloud action"),
+    ("rm .kiro/steering/old.md", "not a cloud action"), ("pip install oortia", "not a cloud action"), ("ls ~/.claude", "not a cloud action")])
 def test_an_agent_cannot_quietly_switch_the_guard_off(line, want):
     assert review_command(line).decision == want

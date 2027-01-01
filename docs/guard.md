@@ -22,19 +22,23 @@ oortia guard "terraform destroy"
 | Claude Code | It asks you, and you decide | Refused |
 | Codex | Refused. You run it yourself, because Codex ignores "ask" | Refused |
 | Cursor | Refused. You run it yourself | Refused |
+| Google Antigravity | Refused. You run it yourself | Refused |
+| Kiro | Refused. You run it yourself | Refused |
 | GitHub Copilot, VS Code | It asks you, and you decide. Where nobody can answer, such as Copilot's cloud agent or autopilot, it is refused | Refused |
 
 "Allowed" never skips Claude Code's or Codex's own questions. For Cursor this is not confirmed. If the guard itself fails on something that looks like a cloud command, it stops the command.
 
 Claude Code 2.1.295 and newer also stop the command when the guard cannot start at all, and so do the newest versions of Codex. Older versions let it through in that case.
 
-GitHub Copilot stops **every** action when the guard cannot start, for example when `uv` is missing, and says why. But if the guard takes longer than 60 seconds, Copilot lets the command through.
+GitHub Copilot and Google Antigravity stop **every** action when the guard cannot start, for example when `uv` or OORTIA is missing, and say why. Kiro does the same on Linux and Mac. **On Windows, Kiro lets the command through when the guard cannot start at all.** If the guard takes longer than 60 seconds, Copilot and Antigravity let the command through, and Kiro may do so too.
+
+Antigravity can also ask you, but OORTIA does not use that: when its questions are switched off, Antigravity 1.6.7 ran the command without asking. So the guard refuses instead.
 
 In VS Code 1.151.1 the question was seen on the screen, and "Skip" stopped the command. In Copilot in the terminal, the guard was only tried without a person to ask.
 
 Versions before 0.3.1 did not stop anything in VS Code's older "Local" mode: the guard ran, but VS Code did not understand its answer.
 
-In [other programs](agents.md) there is no guard, only the tools. If you build an agent yourself, [you can add the guard to it](own-agents.md).
+The guard for Kiro follows Kiro's own guide, but nobody has tried it in the real program yet. In [other programs](agents.md) there is no guard, only the tools. If you build an agent yourself, [you can add the guard to it](own-agents.md).
 
 In Codex the guard is off until you open `/hooks` and trust it. If OORTIA came as a plugin, Codex must be 0.131 or newer, because older versions ignore a plugin's guard.
 
