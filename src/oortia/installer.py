@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .here import SOURCE, temporary
+from .here import source, temporary
 
 AGENTS = {"claude-code": "Claude Code", "codex": "Codex", "cursor": "Cursor"}
 
@@ -132,7 +132,7 @@ def _cli(agent: str) -> str | None:
 
 def install_steps(agent: str, guard: bool = True, server: bool = True) -> list[Step]:
     if temporary():
-        raise InstallError(f"uvx runs OORTIA from a temporary place, so an agent could not find it later. Install it first: uv tool install {SOURCE}")
+        raise InstallError(f"uvx runs OORTIA from a temporary place, so an agent could not find it later. Install it first: uv tool install {source()}")
     steps = []
     if server and agent == "cursor":
         path = _folder(agent) / "mcp.json"

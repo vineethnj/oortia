@@ -1,5 +1,6 @@
 """The documents must not promise things the program does not do."""
 
+import ast
 import re
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from oortia.cli import _parser
 from oortia.mcp_server import NOT_COVERED, catalogue
 
 ROOT = Path(__file__).parent.parent
-PAGES = [ROOT / name for name in ("README.md", "DATA.md", "SECURITY.md", "docs/guard.md", "docs/checks.md", "docs/add-a-cloud.md", "docs/docker.md", "docs/agents.md", "skills/check/SKILL.md")]
+PAGES = [ROOT / name for name in ("README.md", "DATA.md", "SECURITY.md", "docs/guard.md", "docs/checks.md", "docs/add-a-cloud.md", "docs/docker.md", "docs/agents.md", "docs/own-agents.md", "skills/check/SKILL.md")]
 
 
 def checks_page() -> str:
@@ -35,6 +36,30 @@ def test_every_command_in_the_documents_exists(page):
 def test_links_between_documents_work(page):
     for link in re.findall(r"\]\((?!http)([^)#]+)\)", page.read_text(encoding="utf-8")):
         assert (page.parent / link).exists(), link
+
+
+def test_the_code_in_the_guide_is_real_python():
+    """The LangChain and ADK examples need their own packages, so here only the grammar and our own example are tested."""
+    blocks = re.findall(r"```python\n(.*?)```", (ROOT / "docs/own-agents.md").read_text(encoding="utf-8"), re.S)
+    assert len(blocks) == 4
+    for block in blocks:
+        ast.parse(block)
+    names: dict = {"print": lambda text: None}
+    exec(blocks[-1], names)
+    assert names["answer"].stop is True and names["answer"].decision == "needs a person"
+
+
+def test_the_front_page_also_works_on_pypi():
+    """PyPI shows README.md too, but not the files beside it, so its links must be full addresses."""
+    page = (ROOT / "README.md").read_text(encoding="utf-8")
+    links = re.findall(r"\]\(([^)]+)\)", page)
+    assert links and all(link.startswith("https://") for link in links)
+    for link in links:
+        if found := re.fullmatch(r"https://github\.com/vineethnj/oortia(?:/blob/main/([^#]+))?(?:#(.+))?", link):
+            file, place = found.groups()
+            text = (ROOT / (file or "README.md")).read_text(encoding="utf-8")
+            titles = {re.sub(r"[^\w\- ]", "", t.lower()).replace(" ", "-") for t in re.findall(r"^#+ (.+)$", text, re.M)}
+            assert not place or place in titles, link
 
 
 if __name__ == "__main__":

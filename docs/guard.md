@@ -30,9 +30,11 @@ Claude Code 2.1.295 and newer also stop the command when the guard cannot start 
 
 GitHub Copilot stops **every** action when the guard cannot start, for example when `uv` is missing, and says why. But if the guard takes longer than 60 seconds, Copilot lets the command through.
 
-The guard was tried in Copilot in the terminal, without a person to ask. Its question on the screen, and VS Code, have not been tried yet.
+In VS Code 1.151.1 the question was seen on the screen, and "Skip" stopped the command. In Copilot in the terminal, the guard was only tried without a person to ask.
 
-In [other programs](agents.md) there is no guard, only the tools.
+Versions before 0.3.1 did not stop anything in VS Code's older "Local" mode: the guard ran, but VS Code did not understand its answer.
+
+In [other programs](agents.md) there is no guard, only the tools. If you build an agent yourself, [you can add the guard to it](own-agents.md).
 
 In Codex the guard is off until you open `/hooks` and trust it. If OORTIA came as a plugin, Codex must be 0.131 or newer, because older versions ignore a plugin's guard.
 
@@ -41,6 +43,7 @@ In Codex the guard is off until you open `/hooks` and trust it. If OORTIA came a
 - **Its own rules:** AWS, Google Cloud, Azure, Kubernetes, Terraform, Docker, GitHub, Hostinger and other common tools.
 - **General rules:** the command-line tools and web addresses of many other companies, such as OVH, Hetzner, DigitalOcean, Scaleway and Vultr. The guard looks at the verb: `list` reads, `delete` needs a person.
 - **Servers:** any command sent over SSH needs a person, unless the guard knows that it only reads. `ssh shop uptime` is allowed. `ssh shop "systemctl restart nginx"` is not.
+- **Tools of other MCP servers:** their names, and the inputs that hold a command or a program.
 - **A tool it has never heard of** gets a question when its words look like a change to a cloud, such as `newcloud servers destroy 12`.
 
 ## What it can see through

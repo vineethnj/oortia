@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +20,20 @@ def temporary() -> bool:
     return "archive-v0" in Path(sys.prefix).parts
 
 
+def source() -> str:
+    """What pip and uv need to fetch this copy again. They leave a note about an address, and none about PyPI."""
+    try:
+        return SOURCE if distribution("oortia").read_text("direct_url.json") else "oortia"
+    except PackageNotFoundError:
+        return SOURCE
+
+
 def call() -> str:
-    return os.environ.get("OORTIA_RUN") or (f"uvx --from {SOURCE} oortia" if temporary() else "oortia")
+    if os.environ.get("OORTIA_RUN"):
+        return os.environ["OORTIA_RUN"]
+    if not temporary():
+        return "oortia"
+    return "uvx oortia" if source() == "oortia" else f"uvx --from {SOURCE} oortia"
 
 
 def in_docker() -> bool:

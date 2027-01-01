@@ -11,13 +11,25 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 keywords = ["aws", "google-cloud", "azure", "cloud", "mcp", "security", "agent"]
-classifiers = ["Development Status :: 3 - Alpha", "Environment :: Console", "Programming Language :: Python :: 3"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: System :: Systems Administration",
+]
 # Kept short on purpose: every package here is one more thing you would have to trust.
 # mcp brings the other three along. They are named because OORTIA uses them itself.
 dependencies = ["boto3>=1.40,<2", "mcp>=2.4,<3", "pyjwt[crypto]>=2.10,<3", "starlette>=0.48,<2", "uvicorn>=0.31,<1"]
 
 [project.urls]
 Repository = "https://github.com/vineethnj/oortia"
+Documentation = "https://github.com/vineethnj/oortia/tree/main/docs"
 Issues = "https://github.com/vineethnj/oortia/issues"
 
 [project.scripts]

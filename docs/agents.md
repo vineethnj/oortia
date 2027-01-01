@@ -14,6 +14,11 @@ For every program here you first need [uv](https://docs.astral.sh/uv/getting-sta
 | Claude Code | Yes | Yes | [Plugin or installed program](../README.md#add-it-to-your-ai-agent) |
 | Codex | Yes | Yes, after you trust it | [Plugin or installed program](../README.md#add-it-to-your-ai-agent) |
 | GitHub Copilot in the terminal | Yes | Yes | [Plugin](../README.md#add-it-to-your-ai-agent) |
+| VS Code with Copilot | Yes | Yes | Run **Chat: Install Plugin From Source** and enter `https://github.com/vineethnj/oortia` |
+| LangChain, Google ADK | Yes | Yes, with a few lines of code | [For agents you build yourself](own-agents.md) |
+| n8n | Yes | No | [With a web address](own-agents.md#n8n) |
+
+Below the chat box, VS Code lets you choose who answers. OORTIA's plugin works for **Copilot** and the older **Local**. **Claude** and **Codex** in that list use their own plugins, so add OORTIA to those programs as well.
 
 ## Should work, not tested by us
 
@@ -22,7 +27,6 @@ These programs say that they read the same shared plugin format, [Agent Plugins]
 | Program | Tools | Guard | How to add it |
 |---|---|---|---|
 | Cursor | Yes | Yes | `oortia install cursor`, with the installed program |
-| VS Code with Copilot | Yes | Should work | Run **Chat: Install Plugin From Source** and enter `https://github.com/vineethnj/oortia` |
 | Google Antigravity | Yes | No | `agy plugin install https://github.com/vineethnj/oortia` |
 | Kiro | Yes | No | In the Powers panel: **Add Custom Power**, then **Import power from a repository URL** |
 | Devin in the terminal | Yes | No | `devin plugins install vineethnj/oortia` |
@@ -31,6 +35,8 @@ These programs say that they read the same shared plugin format, [Agent Plugins]
 | NanoClaw, Command Code | Yes | No | Download this repository and add the folder |
 
 ## Any other agent
+
+Do you write its code yourself? See [agents you build yourself](own-agents.md). Otherwise:
 
 - **It can start a local MCP server:** install OORTIA and give the agent the command `oortia mcp`. You get the tools, not the guard.
 - **It can only use a web address,** such as ChatGPT or Perplexity Computer in the browser: there is no public OORTIA address yet. You can run [your own with Docker](docker.md).
