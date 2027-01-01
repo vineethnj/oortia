@@ -55,7 +55,12 @@ def test_cursor():
 def copilot(tool, given, names=("toolName", "toolArgs")):
     code, out, _ = hooks.run("copilot", json.dumps(dict(zip(names, (tool, given), strict=True)) | {"cwd": "."}))
     assert code == 0
-    return json.loads(out)["permissionDecision"] if out else ""
+    if not out:
+        return ""
+    answer = json.loads(out)
+    # VS Code's older "Local" mode ignores the outer answer. Without the nested one the guard runs there and stops nothing.
+    assert answer.pop("hookSpecificOutput") == {"hookEventName": "PreToolUse", **answer}
+    return answer["permissionDecision"]
 
 
 def test_copilot():
@@ -64,19 +69,23 @@ def test_copilot():
         assert copilot("bash", {"command": line}) == answer
         assert copilot("bash", json.dumps({"command": line})) == answer  # some versions send the details as text
         assert copilot("Bash", {"command": line}, ("tool_name", "tool_input")) == answer  # the names of Claude Code
-    assert set(json.loads(ask("copilot", STOP)[1])) == {"permissionDecision", "permissionDecisionReason"}
+    assert set(json.loads(ask("copilot", STOP)[1])) == {"permissionDecision", "permissionDecisionReason", "hookSpecificOutput"}
 
 
 def test_copilots_other_ways_to_run_a_command():
     assert copilot("powershell", {"command": "Remove-EC2Instance -InstanceId i"}) == "ask"
     assert copilot("run_in_terminal", {"command": ASK}) == "ask"
     assert copilot("write_bash", {"shellId": "1", "input": f"{ASK}{{enter}}"}) == "ask"
-    assert copilot("supabase-delete_project", {"id": "x"}) == "ask"
+    assert copilot("send_to_terminal", {"id": "1", "command": STOP}) == "deny"
+    assert copilot("create_and_run_task", {"task": {"type": "shell", "command": "terraform", "args": ["destroy"]}}) == "ask"
+    assert copilot("create_and_run_task", {"task": {"type": "shell", "command": "npm test"}}) == ""
+    assert copilot("supabase-delete_project", {"id": "x"}) == copilot("mcp_supabase_delete_project", {"id": "x"}, ("tool_name", "tool_input")) == "ask"
 
 
 def test_copilots_harmless_tools_are_left_alone():
     for tool, given in (("view", {"path": "a"}), ("create", {"path": "a.tf", "file_text": "terraform destroy"}), ("task", {"prompt": ASK}), ("report_intent", None),
-                        ("github-mcp-server-delete_file", {"path": "a"}), ("oortia-review_action", {"action": "terraform destroy"}), ("oortia-check", {"target": "aws"})):
+                        ("github-mcp-server-delete_file", {"path": "a"}), ("oortia-review_action", {"action": "terraform destroy"}), ("oortia-check", {"target": "aws"}),
+                        ("mcp_oortia_cloud__review_action", {"action": "terraform destroy"}), ("send_to_terminal", {"id": "1", "command": "y"})):
         assert copilot(tool, given) == "", tool
 
 

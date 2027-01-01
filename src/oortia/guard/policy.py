@@ -34,6 +34,15 @@ class Decision:
     def weight(self) -> tuple[int, int]:
         return _ORDER[self.decision], {"hard to undo": 2, "secret": 1}.get(self.level, 0)
 
+    @property
+    def stop(self) -> bool:
+        """True when the agent must not do this by itself."""
+        return self.decision in (PERSON, BLOCKED)
+
+    @property
+    def message(self) -> str:
+        return f"OORTIA: {self.decision}. {self.reason}" + (f" Safer: {self.safer}" if self.safer else "")
+
     def to_dict(self) -> dict[str, str]:
         return {k: v for k, v in self.__dict__.items() if v}
 

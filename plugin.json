@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "oortia",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Checks your cloud and explains problems in plain words. In GitHub Copilot, VS Code and Codex it also reviews commands before they touch a cloud. It never changes anything.",
   "author": {
     "name": "Vineeth N",

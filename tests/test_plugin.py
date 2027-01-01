@@ -63,6 +63,7 @@ def test_without_uv_copilot_hears_what_is_missing(tmp_path):
     done = subprocess.run([shutil.which(shell[0]), *shell[1:]], input=b"{}", capture_output=True, timeout=60, env={**os.environ, "PATH": str(tmp_path)}, check=False)
     answer = json.loads(done.stdout)
     assert done.returncode == 0 and answer["permissionDecision"] == "deny" and "uv is missing" in answer["permissionDecisionReason"]
+    assert answer["hookSpecificOutput"]["permissionDecision"] == "deny"  # the form that VS Code's "Local" mode reads
 
 
 def test_the_shops_offer_this_plugin():
